@@ -8,7 +8,7 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 
 *ZX Spectrum gameplay running on NVIDIA Shield TV (2017), using the ShieldRetro web manager.*
 
-## Current version: 0.2.7
+## Current version: 0.2.8
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -114,3 +114,6 @@ Remote Play defaults to Hybrid mode: mapped physical keys act as a joypad, other
 
 ## Low-latency remote input (v0.2.7)
 Keyboard and touch input changes now trigger immediate serialized HTTP requests, with a 16 ms input sampling interval and 250 ms idle heartbeat. Brief keyboard presses use a 45 ms minimum pulse. Remote preview polls every 40 ms (up to 25 fps), subject to encoding and network performance. Actual end-to-end latency requires testing on the Shield. This release does not include the planned Amiga compatibility overhaul.
+
+## Game compatibility profiles (v0.2.8)
+Game configuration saves per-game Libretro option overrides on the Shield. Run the intended core once, then Read core options to discover its advertised model, memory, firmware and other supported values. Unsupported overrides fall back to the core default and are recorded in diagnostics. The A500 starter profile requests puae_model=A500, subject to core validation. BIOS manager lists imported firmware names, sizes and MD5 hashes for comparison with the official core documentation; it does not supply ROMs or automatically certify compatibility. Core diagnostics displays recent core log messages. Mouse input, disk swapping, alternative PUAE core and native process isolation remain pending. Hardware validation is required.
