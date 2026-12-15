@@ -48,7 +48,7 @@ jobs:
           trap 'rm -f "$keystore"' EXIT
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
           signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          "$signer" sign --ks "$keystore" --ks-key-alias shieldretro --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out "$RUNNER_TEMP/ShieldRetro-signed.apk" app/build/outputs/apk/debug/app-debug.apk
+          "$signer" sign --ks "$keystore" --ks-type PKCS12 --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out "$RUNNER_TEMP/ShieldRetro-signed.apk" app/build/outputs/apk/debug/app-debug.apk
           "$signer" verify --verbose --print-certs "$RUNNER_TEMP/ShieldRetro-signed.apk"
       - name: Prepare APK
         if: github.event_name != 'pull_request'
