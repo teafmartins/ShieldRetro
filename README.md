@@ -2,7 +2,7 @@
 
 ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initially targeting the NVIDIA Shield TV (2017). It runs as a regular Android application without root access, replacing neither the original firmware nor the Android TV launcher.
 
-## Current version: 0.2.1
+## Current version: 0.2.2
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -90,3 +90,6 @@ Remote input uses polling rather than WebSocket and may miss short presses. Some
 6. Test Remote Play and returning to Home; check behavior and temperature. Do not assume compatibility with simultaneous TV applications.
 
 See the [development roadmap](documentation/ROADMAP.md) and the [Libretro ABI reference](https://github.com/libretro/libretro-common/blob/master/include/libretro.h).
+
+## Remote keyboard (v0.2.2)
+Remote Play offers an emulated keyboard mode, a joypad shortcut mode and an on-screen keyboard with function keys, navigation keys and lockable modifiers. Remote key states expire after 750 ms without updates. The frontend clears input on focus loss and offers Release all keys. The native engine forwards keyboard polling and registered Libretro keyboard callbacks. Core-specific keyboard behavior and short key presses still require device testing; browser-reserved shortcuts and non-US keyboard layouts are not fully supported.
