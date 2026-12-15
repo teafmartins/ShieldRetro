@@ -2,7 +2,7 @@
 
 ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initially targeting the NVIDIA Shield TV (2017). It runs as a regular Android application without root access, replacing neither the original firmware nor the Android TV launcher.
 
-## Current version: 0.2.0
+## Current version: 0.2.1
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -63,7 +63,7 @@ Before distributing APKs publicly, review each core's license and provide corres
 
 ## Web manager
 
-Open ShieldRetro on the television. The application displays its IP address and access token. Open http://SHIELD-IP:8080 on a PC or mobile device connected to the same trusted network, enter the token and connect.
+Open ShieldRetro on the television. The application displays its IP address and access token. Open http://SHIELD-IP:8080 on a PC or mobile device connected to the same trusted network, enter the token and connect. The TV displays the token in high-contrast text. On trusted personal browsers, leave Remember this trusted browser enabled to reconnect automatically on subsequent visits. Disconnect removes the saved token. The token is stored locally in the browser and remains an administrative credential; do not remember it on shared computers.
 
 Import a game or BIOS, select a game and leave the emulator on Automatic for recognized formats. Press Play and check the status. Enable the remote gameplay preview to view the game in the browser.
 
