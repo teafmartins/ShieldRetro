@@ -8,7 +8,7 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 
 *ZX Spectrum gameplay running on NVIDIA Shield TV (2017), using the ShieldRetro web manager.*
 
-## Current version: 0.2.20
+## Current version: 0.2.21
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -189,3 +189,7 @@ The header now includes four bundled SVG logo images instead of the previous tex
 - Amiga: https://commons.wikimedia.org/wiki/File:Commodore_Amiga_logo-12.svg (Commodore International; vectorization by Dan Patrick)
 - NES: https://commons.wikimedia.org/wiki/File:NES_logo.svg (Nintendo; Commons vector rendition)
 - SNES: https://commons.wikimedia.org/wiki/File:Super_Nintendo_Entertainment_System_logo.svg (Nintendo; vector recreation by Apollolux)
+
+## v0.2.21 — Android TV game library
+
+The native APK opens directly into a game library with a responsive, scrollable cover grid, game titles, system labels and filters for Spectrum, Amiga, NES and SNES. Missing covers display colored system placeholders; existing covers from the web manager are loaded asynchronously with a bounded bitmap cache. Use the TV remote D-pad or left analog stick to navigate, and OK or controller A to launch. Back stops emulation and returns to the library with the last selection. The Settings dialog keeps the web-manager address/token, emulator override, external folder, S3 configuration and external-library refresh. Browser pairing requests appear above the library when pending. The local library refreshes automatically while the menu is visible. Physical Shield TV layout and controller focus behavior must be validated on hardware.
