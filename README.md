@@ -2,7 +2,7 @@
 
 ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initially targeting the NVIDIA Shield TV (2017). It runs as a regular Android application without root access, replacing neither the original firmware nor the Android TV launcher.
 
-## Current version: 0.2.4
+## Current version: 0.2.5
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -99,3 +99,6 @@ The frontend now provides the Libretro logging callback and records core initial
 
 ## Manager workspace (v0.2.4)
 The desktop manager places connection, library and settings in a left sidebar and a large live preview with controller and keyboard on the right. Mobile layouts stack gameplay above options. Preview starts automatically after launch, and the game stage supports browser fullscreen where available. Connection and settings are collapsible. The signing workflow accepts a single-key PKCS#12 store without requiring a specific alias.
+
+## Game gallery (v0.2.5)
+The manager opens a searchable cover gallery with system filters. Selecting a game card launches it using automatic emulator selection and replaces the gallery with Remote Play. Back to library returns to browsing without stopping the game; Stop ends emulation. Add cover or Change cover uploads a JPEG, PNG or WebP image (maximum 5 MiB) to the Shield, where it is stored as a resized JPEG. Missing artwork uses local system-themed placeholders. No external cover scraping is included. Covers are included in the external files directory for backup.
