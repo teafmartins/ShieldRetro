@@ -19,7 +19,7 @@ final class LibraryImport {
  static final long MAX_GAME=256L*1024*1024, MAX_COVER=5L*1024*1024, MAX_PAGE=2L*1024*1024;
  final RetroService service; final File temporary;
  LibraryImport(RetroService s){service=s;File cache=s.getCacheDir();File[] stale=cache.listFiles((d,n)->n.startsWith("session-games-"));if(stale!=null)for(File folder:stale){File[] old=folder.listFiles();if(old!=null)for(File f:old)f.delete();folder.delete();}temporary=new File(cache,"session-games-"+UUID.randomUUID());temporary.mkdirs();}
- static boolean game(String n){return n!=null&&n.toLowerCase(Locale.ROOT).matches(".*\\.(tap|tzx|sna|z80|szx|adf|adz|lha|hdf|ipf|dms|nes|fds|unf|unif)$");}
+ static boolean game(String n){return n!=null&&n.toLowerCase(Locale.ROOT).matches(".*\\.(tap|tzx|sna|z80|szx|adf|adz|lha|hdf|ipf|dms|nes|fds|unf|unif|sfc|smc|fig|swc|bs)$");}
  static boolean archive(String n){return n!=null&&n.toLowerCase(Locale.ROOT).endsWith(".zip");}
  static boolean image(String n){return n!=null&&n.toLowerCase(Locale.ROOT).matches(".*\\.(jpg|jpeg|png|webp)$");}
  static String basename(String n){n=n.replace('\\','/');n=n.substring(n.lastIndexOf('/')+1).replaceAll("[\\p{Cntrl}]","_").trim();if(n.length()>180||n.equals(".")||n.equals("..")||n.isEmpty())return "";return n;}

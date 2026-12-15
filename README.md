@@ -8,7 +8,7 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 
 *ZX Spectrum gameplay running on NVIDIA Shield TV (2017), using the ShieldRetro web manager.*
 
-## Current version: 0.2.18
+## Current version: 0.2.19
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -16,8 +16,8 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 - Touch controls, PC keyboard mapping, and browser gamepad support where available.
 - Experimental Remote Play using JPEG frames, up to 10 fps, without remote audio.
 - Persistent volume, JPEG quality and remote input settings.
-- Automatic emulator selection for recognized Spectrum, Amiga and NES formats.
-- GitHub Actions downloads ARM64 Fuse, PUAE and Nestopia UE cores and packages them in the APK.
+- Automatic emulator selection for recognized Spectrum, Amiga, NES and SNES formats.
+- GitHub Actions downloads ARM64 Fuse, PUAE, Nestopia UE and Snes9x cores and packages them in the APK.
 
 The Java and native C++ build succeeded for an earlier prototype. The current version and bundled cores still require build and device validation. This is not yet a ready-to-play distribution.
 
@@ -61,6 +61,7 @@ Published CI APKs now require a permanent signing key. Pull requests build and l
 | ZX Spectrum | Fuse | TAP, TZX, SNA, Z80, SZX |
 | Commodore Amiga | PUAE | ADF, ADZ, LHA, HDF, IPF, DMS |
 | Nintendo NES / Famicom | Nestopia UE | NES, FDS, UNF, UNIF |
+| Super Nintendo / Super Famicom | Snes9x | SFC, SMC, FIG, SWC, BS |
 
 Recognized extensions determine the suggested emulator, not guaranteed compatibility. Unknown or ambiguous formats require manual selection. Games and proprietary BIOS files, including Amiga Kickstart ROMs, are not included. Import legally obtained files through the web manager (up to 256 MiB per file).
 
@@ -175,3 +176,7 @@ Open the web manager and select **Pair with TV**. The browser displays a six-dig
 ## v0.2.18 — Browser-assisted imports
 
 The Import from URL panel offers Automatic Import and Browser-assisted Import. If a static page identifies a game but contains no direct download link, the manager switches to the assisted mode. Open the original page in a separate browser tab, use its normal authorized download process, then drop downloaded game or ZIP files onto the manager (or choose them with the file picker). Import multiple files sequentially, keep failures for retry, choose permanent library storage or temporary cache, and optionally associate an image found on the page with a single selected file. ZIP entries are extracted by the server; a single archive cover applies to its imported entries. The browser does not automatically access downloads or website cookies, execute a site's download forms or bypass its restrictions. Downloaded files are not automatically deleted from the browser device.
+
+## v0.2.19 — SNES, system navigation and instant upload
+
+Snes9x is fetched and packaged alongside the existing cores. SNES files are recognized by automatic core selection, ZIP extraction, URL scanning, storage sync, browser-assisted uploads and library filters. Automatic display mode uses 4:3 for NES and SNES. SNES keyboard defaults retain the arrows, Space/Ctrl and Start/Select mappings, with Z=B, X=A, A=Y, S=X, Q=L and W=R. The top bar displays locally styled system wordmarks (not official logo image files); click one to filter the library. Selecting a game, BIOS or Kickstart file now starts upload immediately. In browser-assisted mode, choosing or dropping files starts import automatically; select a cover first if importing one file. Failed assisted imports can still be retried. Automatic URL imports still require selection and confirmation. Core download, Android build and hardware validation remain required.

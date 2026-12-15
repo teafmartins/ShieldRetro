@@ -5,7 +5,7 @@ mkdir -p "$out"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 base=https://buildbot.libretro.com/nightly/android/latest/arm64-v8a
-for core in fuse puae nestopia; do
+for core in fuse puae nestopia snes9x; do
   name="${core}_libretro_android.so"
   curl --fail --location --retry 3 --max-time 180 "$base/$name.zip" -o "$tmp/$name.zip"
   unzip -p "$tmp/$name.zip" "$name" > "$out/lib$name"
