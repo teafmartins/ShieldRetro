@@ -8,7 +8,7 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 
 *ZX Spectrum gameplay running on NVIDIA Shield TV (2017), using the ShieldRetro web manager.*
 
-## Current version: 0.2.12
+## Current version: 0.2.13
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -151,3 +151,7 @@ Controller Mapping stores a separate profile on the Shield for each game and pla
 4. Import temporarily; restart the service and verify the session game disappears.
 5. Select a writable USB/SD folder, import a game and cover, back up existing files, then refresh with a new file in the folder.
 6. Configure a test S3 bucket/prefix with scoped credentials; import/backup, verify objects and refresh from an empty local cache. Test wrong credentials, unavailable storage and an existing destination object.
+
+## v0.2.13 — Storage permission lint fix
+
+Require both read and write grants from the Android folder picker and pass the explicit supported permission constants to `takePersistableUriPermission`. This resolves the Android lint WrongConstant diagnostic without suppressing lint.
