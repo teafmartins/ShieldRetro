@@ -8,7 +8,7 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 
 *ZX Spectrum gameplay running on NVIDIA Shield TV (2017), using the ShieldRetro web manager.*
 
-## Current version: 0.2.24
+## Current version: 0.2.25
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -224,3 +224,10 @@ Logo sources (Wikimedia Commons, trademarks remain with their owners): [Mega Dri
 - Direct keyboard PS1 controls: arrows, Enter (Start), Tab (Select), Z/Space (Cross), X (Circle), A (Square), S (Triangle), Q/W (L1/R1), 1/2 (L2/R2). Web and physical controller mappings remain available.
 - Core diagnostics includes load stages, applied option values, step count, time since last completed step, input mask and native video callback counts. Copy the diagnostics while the game is stalled. Compare with a known-good legally obtained disc image; CHD verification is recommended for suspected damaged content.
 - References: [PCSX ReARMed](https://docs.libretro.com/library/pcsx_rearmed/), [SwanStation](https://github.com/libretro/swanstation), [mGBA](https://docs.libretro.com/library/mgba/). Review core licenses before redistribution.
+
+
+## v0.2.25 — Large URL import lists
+
+The URL scanner now identifies up to 10,000 unique direct game/archive links per source page, replacing the former 200-link cap. It accepts HTML up to 8 MiB and retains up to 4 MiB of game link metadata for memory safety; the manager explicitly reports if the result list is truncated. The count excludes duplicate URLs. Source-site pagination and client-side JavaScript downloads are not automatically crawled or bypassed; scan individual pages as necessary.
+
+The manager paginates results (50/100/200 per page), filters across the entire result set, supports selecting the current page or all matching results, and retains selections across pages and filters. Downloads stay sequential. **Stop after current file** lets the user pause a large batch without discarding completed imports or the outstanding selection. Only import content you have permission to use.

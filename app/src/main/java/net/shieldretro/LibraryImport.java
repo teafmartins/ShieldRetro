@@ -16,7 +16,8 @@ import org.jsoup.nodes.Element;
 
 /** Download and stage content as data only. Remote storage is accessed through Android's document provider. */
 final class LibraryImport {
- static final long MAX_GAME=1024L*1024*1024, MAX_COVER=5L*1024*1024, MAX_PAGE=2L*1024*1024;
+ static final long MAX_GAME=1024L*1024*1024, MAX_COVER=5L*1024*1024, MAX_PAGE=8L*1024*1024;
+ static final int MAX_SCAN_GAMES=10000,MAX_SCAN_RESULT_BYTES=4*1024*1024;
  final RetroService service; final File temporary;
  LibraryImport(RetroService s){service=s;File cache=s.getCacheDir();File[] stale=cache.listFiles((d,n)->n.startsWith("session-games-"));if(stale!=null)for(File folder:stale){File[] old=folder.listFiles();if(old!=null)for(File f:old)f.delete();folder.delete();}temporary=new File(cache,"session-games-"+UUID.randomUUID());temporary.mkdirs();}
  static boolean game(String n){return n!=null&&n.toLowerCase(Locale.ROOT).matches(".*\\.(tap|tzx|sna|z80|szx|adf|adz|lha|hdf|ipf|dms|nes|fds|unf|unif|sfc|smc|fig|swc|bs|md|gen|smd|bin|sms|gg|gba|gb|gbc|chd|pbp|iso|img|cue)$");}
@@ -45,13 +46,13 @@ final class LibraryImport {
    String n=filename(c),type=Objects.toString(c.getContentType(),"").toLowerCase(Locale.ROOT);
    JSONArray links=new JSONArray(),images=new JSONArray();String page=c.getURL().toString();
    if(!type.contains("html")){links.put(new JSONObject().put("url",page).put("name",n));return new JSONObject().put("games",links).put("images",images);}
-   ByteArrayOutputStream data=new ByteArrayOutputStream();try(InputStream in=c.getInputStream()){copy(in,data,MAX_PAGE);}
+   ByteArrayOutputStream data=new ByteArrayOutputStream();try(InputStream in=c.getInputStream()){try{copy(in,data,MAX_PAGE);}catch(IOException e){if("File exceeds size limit".equals(e.getMessage()))throw new IOException("Page exceeds the 8 MiB HTML scan limit; use a smaller directory or a paginated URL",e);throw e;}}
    org.jsoup.nodes.Document doc=Jsoup.parse(new ByteArrayInputStream(data.toByteArray()),null,page);
-   Set<String> seen=new HashSet<>();for(Element e:doc.select("a[href], img[src], meta[property=og:image][content]")){
+   Set<String> seen=new HashSet<>();int totalGames=0,resultBytes=0;boolean truncated=false;for(Element e:doc.select("a[href], img[src], meta[property=og:image][content]")){
     String attr=e.tagName().equals("a")?"href":e.tagName().equals("img")?"src":"content";String url=e.absUrl(attr);if(!url.startsWith("http://")&&!url.startsWith("https://"))continue;
     if(url.length()>8192||url.equals(page))continue;String name;try{name=urlName(new URL(url));}catch(Exception bad){continue;}
     boolean inferred=false;if(e.tagName().equals("a")&&!game(name)&&!archive(name)){String label=e.hasAttr("download")?e.attr("download"):e.text();if(label.isEmpty())label=e.text();label=basename(label);if(game(label)||archive(label)){name=label;inferred=true;}}
-    if(e.tagName().equals("a")&&(game(name)||archive(name))&&links.length()<200&&seen.add("file:"+url))links.put(new JSONObject().put("url",url).put("name",name).put("inferred",inferred));
+    if(e.tagName().equals("a")&&(game(name)||archive(name))){if(seen.add("file:"+url)){totalGames++;JSONObject item=new JSONObject().put("url",url).put("name",name).put("inferred",inferred);int bytes=item.toString().getBytes(StandardCharsets.UTF_8).length+1;if(links.length()<MAX_SCAN_GAMES&&resultBytes+bytes<=MAX_SCAN_RESULT_BYTES){links.put(item);resultBytes+=bytes;}else truncated=true;}}
     else if((image(name)||!e.tagName().equals("a"))&&images.length()<100&&seen.add("image:"+url))images.put(new JSONObject().put("url",url).put("name",name.isEmpty()?"Image":name));
    }
    JSONArray identified=new JSONArray();Set<String> names=new LinkedHashSet<>();
@@ -59,7 +60,7 @@ final class LibraryImport {
    for(Element e:doc.select("body *")){if(names.size()>=100)break;String label=e.ownText().trim();if(label.length()>180||label.contains("/")||label.contains("\\"))continue;if(game(label)||archive(label))names.add(label);}
    for(String label:names)identified.put(label);
    Element heading=doc.selectFirst("h1");String title=heading==null?doc.title():heading.text();if(title.length()>250)title=title.substring(0,250);
-   return new JSONObject().put("games",links).put("images",images).put("identified",identified).put("pageTitle",title);
+   return new JSONObject().put("games",links).put("images",images).put("identified",identified).put("pageTitle",title).put("totalGames",totalGames).put("truncated",truncated).put("maxGames",MAX_SCAN_GAMES);
 
   }finally{c.disconnect();}
  }
