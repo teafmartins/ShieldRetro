@@ -8,7 +8,7 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 
 *ZX Spectrum gameplay running on NVIDIA Shield TV (2017), using the ShieldRetro web manager.*
 
-## Current version: 0.2.10
+## Current version: 0.2.11
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -123,3 +123,6 @@ Open BIOS manager and choose Add Kickstart ROMs. Multiple files can be imported 
 
 ## Spectrum keyboard controls (v0.2.10)
 Spectrum games now default to Original computer keyboard mode, so Space, Enter and cursor keys reach the emulated machine when redefining game controls. A quick switch toggles keyboard and joystick modes. Both mode sends mapped keys to the joystick and original keyboard simultaneously. Keyboard mode and custom joystick bindings are saved per game in the current browser; Reset game keyboard settings restores defaults. The virtual keyboard always sends original keys regardless of physical keyboard mode. Hardware validation remains required.
+
+## Advanced controller mapping (v0.2.11)
+Controller Mapping stores a separate profile on the Shield for each game and player. Each of 16 logical controller inputs can send a Libretro joystick action, a computer key, both or neither. Profiles apply to Android controllers and the first browser gamepad (assigned to the selected remote player). D-pad and left analog stick share directional inputs; triggers are digital. Use Detect controllers and Identify next button (Shield capture requires a running game). Presets include default joystick, QAOP + Space, Sinclair keyboard 67890 and cursor keys + Space. Copy profiles between games and save changes without restarting the current game. Browser Gamepad API availability depends on the browser and secure-context restrictions. Core joystick type (e.g. Kempston) remains a separate core option. Right stick axes, arbitrary physical button discovery and multiple simultaneous browser gamepads are not yet supported. Hardware testing is required.
