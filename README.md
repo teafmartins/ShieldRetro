@@ -8,7 +8,7 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 
 *ZX Spectrum gameplay running on NVIDIA Shield TV (2017), using the ShieldRetro web manager.*
 
-## Current version: 0.2.15
+## Current version: 0.2.16
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -163,3 +163,7 @@ The web manager displays discovered download links in a searchable checklist. Pa
 ## v0.2.15 — Page metadata and local ZIP imports
 
 The HTML scanner recognizes normal links with explicit download filenames or filename link text even when the URL lacks an extension. If no direct game links exist, it displays the page title and recognized filenames separately as metadata, not as downloadable files. JavaScript-driven or restricted websites still require a normal authorized browser download; scripts and gates are not bypassed. The local game upload now extracts ZIP archives using the same bounded archive importer as URL downloads.
+
+## v0.2.16 — NES display aspect
+
+NES games use a classic 4:3 presentation by default, with letterboxing or pillarboxing as needed instead of filling the display. Other systems retain their previous native framebuffer proportions in Automatic mode. The per-game Display aspect selector in the web manager also offers Square pixels (native framebuffer), Classic TV 4:3, and Original core aspect (Libretro geometry, when available). Changes take effect during gameplay on both TV and Remote Play. Pixel resampling is nearest-neighbor and size-limited. Hardware display testing is required.
