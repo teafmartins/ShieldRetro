@@ -8,7 +8,7 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 
 *ZX Spectrum gameplay running on NVIDIA Shield TV (2017), using the ShieldRetro web manager.*
 
-## Current version: 0.2.14
+## Current version: 0.2.15
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -159,3 +159,7 @@ Require both read and write grants from the Android folder picker and pass the e
 ## v0.2.14 — Multi-select online imports
 
 The web manager displays discovered download links in a searchable checklist. Paste a URL (supported browsers) or select Find games to scan. Use Select visible or Clear selection; existing filenames are marked In library. Import selected files sequentially with progress, per-file errors, and a final summary. Failed files remain selected for retry. A single selected file can use a filename override, cover URL or Download and play. ZIP contents are extracted during import, not during the link scan.
+
+## v0.2.15 — Page metadata and local ZIP imports
+
+The HTML scanner recognizes normal links with explicit download filenames or filename link text even when the URL lacks an extension. If no direct game links exist, it displays the page title and recognized filenames separately as metadata, not as downloadable files. JavaScript-driven or restricted websites still require a normal authorized browser download; scripts and gates are not bypassed. The local game upload now extracts ZIP archives using the same bounded archive importer as URL downloads.

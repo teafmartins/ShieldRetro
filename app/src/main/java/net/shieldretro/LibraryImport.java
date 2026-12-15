@@ -49,11 +49,18 @@ final class LibraryImport {
    org.jsoup.nodes.Document doc=Jsoup.parse(new ByteArrayInputStream(data.toByteArray()),null,page);
    Set<String> seen=new HashSet<>();for(Element e:doc.select("a[href], img[src], meta[property=og:image][content]")){
     String attr=e.tagName().equals("a")?"href":e.tagName().equals("img")?"src":"content";String url=e.absUrl(attr);if(!url.startsWith("http://")&&!url.startsWith("https://"))continue;
-    if(url.length()>8192||!seen.add(url))continue;String name;try{name=urlName(new URL(url));}catch(Exception bad){continue;}
-    if((game(name)||archive(name))&&links.length()<200)links.put(new JSONObject().put("url",url).put("name",name));
-    else if((image(name)||!e.tagName().equals("a"))&&images.length()<100)images.put(new JSONObject().put("url",url).put("name",name.isEmpty()?"Image":name));
+    if(url.length()>8192||url.equals(page))continue;String name;try{name=urlName(new URL(url));}catch(Exception bad){continue;}
+    boolean inferred=false;if(e.tagName().equals("a")&&!game(name)&&!archive(name)){String label=e.hasAttr("download")?e.attr("download"):e.text();if(label.isEmpty())label=e.text();label=basename(label);if(game(label)||archive(label)){name=label;inferred=true;}}
+    if(e.tagName().equals("a")&&(game(name)||archive(name))&&links.length()<200&&seen.add("file:"+url))links.put(new JSONObject().put("url",url).put("name",name).put("inferred",inferred));
+    else if((image(name)||!e.tagName().equals("a"))&&images.length()<100&&seen.add("image:"+url))images.put(new JSONObject().put("url",url).put("name",name.isEmpty()?"Image":name));
    }
-   return new JSONObject().put("games",links).put("images",images);
+   JSONArray identified=new JSONArray();Set<String> names=new LinkedHashSet<>();
+   // Text metadata is not a downloadable URL. Do not execute scripts, submit forms or bypass download restrictions.
+   for(Element e:doc.select("body *")){if(names.size()>=100)break;String label=e.ownText().trim();if(label.length()>180||label.contains("/")||label.contains("\\"))continue;if(game(label)||archive(label))names.add(label);}
+   for(String label:names)identified.put(label);
+   Element heading=doc.selectFirst("h1");String title=heading==null?doc.title():heading.text();if(title.length()>250)title=title.substring(0,250);
+   return new JSONObject().put("games",links).put("images",images).put("identified",identified).put("pageTitle",title);
+
   }finally{c.disconnect();}
  }
  String[] games(){Set<String> names=new TreeSet<>(String.CASE_INSENSITIVE_ORDER);names.addAll(Arrays.asList(service.list(service.games)));names.addAll(Arrays.asList(service.list(temporary)));return names.toArray(new String[0]);}
@@ -89,10 +96,15 @@ final class LibraryImport {
  }
  synchronized JSONObject backup()throws Exception{if(!external())throw new IOException("Select storage on the TV first");Set<String> existing=backend().equals("s3")?s3().list():children().keySet();JSONArray saved=new JSONArray(),errors=new JSONArray();for(File folder:new File[]{service.games,service.covers})for(String name:service.list(folder)){String target=folder==service.covers?"cover-"+name:name;if(existing.contains(target))continue;try{mirror(service.safe(folder,name),target);saved.put(target);}catch(Exception e){errors.put(target+": "+e.getMessage());}}return new JSONObject().put("added",saved).put("errors",errors);}
  synchronized JSONObject importUrl(String url,String requested,String cover,boolean keep)throws Exception{
-  File dir=keep?service.games:temporary,download=File.createTempFile("download-",".part",dir);JSONArray imported=new JSONArray(),warnings=new JSONArray();
+  File dir=keep?service.games:temporary,download=File.createTempFile("download-",".part",dir);
   try{
    HttpURLConnection c=connect(url);String name;try{name=filename(c);String type=Objects.toString(c.getContentType(),"").toLowerCase(Locale.ROOT);if(type.contains("text/html"))throw new IOException("This is an HTML page; scan it and select a game link");try(InputStream in=c.getInputStream();OutputStream out=new FileOutputStream(download)){if(copy(in,out,MAX_GAME)==0)throw new IOException("Empty download");}}finally{c.disconnect();}
    if(requested!=null&&!requested.trim().isEmpty()){name=basename(requested);if(!game(name)&&!archive(name))throw new IOException("Enter a supported game filename");}
+   return importFile(download,name,cover,keep);
+  }finally{download.delete();}
+ }
+ synchronized JSONObject importFile(File download,String name,String cover,boolean keep)throws Exception{
+  File dir=keep?service.games:temporary;JSONArray imported=new JSONArray(),warnings=new JSONArray();
    if(zip(download)){
     Map<String,File> stages=new LinkedHashMap<>();
     try{try(ZipFile z=new ZipFile(download)){Enumeration<? extends ZipEntry> it=z.entries();long expanded=0;int count=0;Set<String> names=new HashSet<>();while(it.hasMoreElements()){
@@ -104,7 +116,6 @@ final class LibraryImport {
    if(imported.length()==0)throw new IOException("No new supported games found: "+warnings);
    if(cover!=null&&!cover.trim().isEmpty()&&keep){try{HttpURLConnection c2=connect(cover);ByteArrayOutputStream data=new ByteArrayOutputStream();try(InputStream in=c2.getInputStream()){copy(in,data,MAX_COVER);}finally{c2.disconnect();}for(int i=0;i<imported.length();i++)saveCover(imported.getString(i),data.toByteArray());}catch(Exception e){warnings.put("Cover: "+e.getMessage());}}
    return new JSONObject().put("games",imported).put("warnings",warnings);
-  }finally{download.delete();}
  }
  synchronized void commit(File stage,String name,boolean keep)throws Exception{
   File dest=service.safe(keep?service.games:temporary,name);if(resolve(name).exists())throw new IOException("Game already exists");
