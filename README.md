@@ -8,7 +8,7 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 
 *ZX Spectrum gameplay running on NVIDIA Shield TV (2017), using the ShieldRetro web manager.*
 
-## Current version: 0.2.17
+## Current version: 0.2.18
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -171,3 +171,7 @@ NES games use a classic 4:3 presentation by default, with letterboxing or pillar
 ## v0.2.17 — Browser pairing
 
 Open the web manager and select **Pair with TV**. The browser displays a six-digit verification code; on the Shield main menu confirm that the code and requesting IP match, then select **Approve browser**. The admin token is returned only to the requesting browser via a short-lived, high-entropy, one-time pairing capability. Requests expire after two minutes; only one request can be pending at a time. Reject unrecognized requests. With **Remember this trusted browser** checked, the browser stores the token for automatic reconnect at the same origin (same IP/host and port). Disconnect forgets it on that browser. Manual token entry remains available. Pairing requires the television menu (stop a running game before approving) and does not provide TLS or separate per-browser permissions; use only a trusted LAN or VPN.
+
+## v0.2.18 — Browser-assisted imports
+
+The Import from URL panel offers Automatic Import and Browser-assisted Import. If a static page identifies a game but contains no direct download link, the manager switches to the assisted mode. Open the original page in a separate browser tab, use its normal authorized download process, then drop downloaded game or ZIP files onto the manager (or choose them with the file picker). Import multiple files sequentially, keep failures for retry, choose permanent library storage or temporary cache, and optionally associate an image found on the page with a single selected file. ZIP entries are extracted by the server; a single archive cover applies to its imported entries. The browser does not automatically access downloads or website cookies, execute a site's download forms or bypass its restrictions. Downloaded files are not automatically deleted from the browser device.
