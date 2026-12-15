@@ -2,7 +2,7 @@
 
 ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initially targeting the NVIDIA Shield TV (2017). It runs as a regular Android application without root access, replacing neither the original firmware nor the Android TV launcher.
 
-## Current version: 0.2.6
+## Current version: 0.2.7
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -105,3 +105,6 @@ The manager opens a searchable cover gallery with system filters. Selecting a ga
 
 ## Physical keyboard mapping (v0.2.6)
 Remote Play defaults to Hybrid mode: mapped physical keys act as a joypad, other keys use the emulated computer keyboard. The default joypad mapping is arrows for direction, Space for B/fire, Left Ctrl for A, Enter for Start and Right Shift for Select. Original computer keyboard mode forwards native cursor keys instead. Map keys assigns custom physical keys to joypad actions, saved per browser. Player 1 is the default remote slot. Key states are cleared on focus loss and short presses are extended to improve polling reliability. Browser-reserved shortcuts and core-specific joystick layouts still require device testing. Mouse pointer emulation is not included.
+
+## Low-latency remote input (v0.2.7)
+Keyboard and touch input changes now trigger immediate serialized HTTP requests, with a 16 ms input sampling interval and 250 ms idle heartbeat. Brief keyboard presses use a 45 ms minimum pulse. Remote preview polls every 40 ms (up to 25 fps), subject to encoding and network performance. Actual end-to-end latency requires testing on the Shield. This release does not include the planned Amiga compatibility overhaul.
