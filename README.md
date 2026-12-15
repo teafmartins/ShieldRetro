@@ -8,7 +8,7 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 
 *ZX Spectrum gameplay running on NVIDIA Shield TV (2017), using the ShieldRetro web manager.*
 
-## Current version: 0.2.9
+## Current version: 0.2.10
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -120,3 +120,6 @@ Game configuration saves per-game Libretro option overrides on the Shield. Run t
 
 ## Kickstart ROM import (v0.2.9)
 Open BIOS manager and choose Add Kickstart ROMs. Multiple files can be imported in one operation. Recognized unencrypted ROMs are identified by MD5 using the [PUAE firmware reference](https://docs.libretro.com/library/puae/#bios), saved under canonical filenames, and shown in the firmware inventory. Existing different files are never overwritten. Unrecognized files are rejected by automatic import; generic BIOS import remains available for encrypted ROMs and rom.key. No proprietary firmware is distributed. Relaunch the game after importing. Device testing is required.
+
+## Spectrum keyboard controls (v0.2.10)
+Spectrum games now default to Original computer keyboard mode, so Space, Enter and cursor keys reach the emulated machine when redefining game controls. A quick switch toggles keyboard and joystick modes. Both mode sends mapped keys to the joystick and original keyboard simultaneously. Keyboard mode and custom joystick bindings are saved per game in the current browser; Reset game keyboard settings restores defaults. The virtual keyboard always sends original keys regardless of physical keyboard mode. Hardware validation remains required.
