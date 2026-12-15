@@ -5,7 +5,7 @@ mkdir -p "$out"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 base=https://buildbot.libretro.com/nightly/android/latest/arm64-v8a
-for core in fuse puae; do
+for core in fuse puae nestopia; do
   name="${core}_libretro_android.so"
   curl --fail --location --retry 3 --max-time 180 "$base/$name.zip" -o "$tmp/$name.zip"
   unzip -p "$tmp/$name.zip" "$name" > "$out/lib$name"
@@ -13,3 +13,4 @@ for core in fuse puae; do
   readelf -Ws "$out/lib$name" | grep 'retro_init' > /dev/null
   sha256sum "$out/lib$name"
 done
+

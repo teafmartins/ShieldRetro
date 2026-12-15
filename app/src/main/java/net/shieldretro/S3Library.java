@@ -1,0 +1,48 @@
+package net.shieldretro;
+
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.security.*;
+import java.text.SimpleDateFormat;
+import java.util.*;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import org.xmlpull.v1.XmlPullParser;
+import android.util.Xml;
+
+/** Path-style S3-compatible HTTPS storage. Credentials are only entered on the TV. */
+final class S3Library {
+ final String endpoint,bucket,region,access,secret,prefix;
+ S3Library(String endpoint,String bucket,String region,String access,String secret,String prefix)throws Exception{
+  URL url=LibraryImport.checked(endpoint);if(!url.getProtocol().equals("https")||url.getQuery()!=null||url.getRef()!=null||!(url.getPath().isEmpty()||url.getPath().equals("/")))throw new IOException("S3 endpoint must be HTTPS with no path");
+  if(!bucket.matches("[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]")||!region.matches("[a-z0-9-]{1,64}")||access.isEmpty()||secret.isEmpty())throw new IOException("Invalid bucket, region or credentials");
+  this.endpoint=url.getProtocol()+"://"+url.getAuthority();this.bucket=bucket;this.region=region;this.access=access;this.secret=secret;this.prefix=prefix.replaceAll("^/+|/+$","");if(this.prefix.contains(".."))throw new IOException("Invalid prefix");
+ }
+ static String enc(String s){StringBuilder b=new StringBuilder();for(byte v:s.getBytes(StandardCharsets.UTF_8)){int n=v&255;if(n>='a'&&n<='z'||n>='A'&&n<='Z'||n>='0'&&n<='9'||n=='-'||n=='_'||n=='.'||n=='~')b.append((char)n);else b.append(String.format(Locale.ROOT,"%%%02X",n));}return b.toString();}
+ static String path(String s){StringBuilder b=new StringBuilder();for(String p:s.split("/",-1)){if(b.length()>0)b.append('/');b.append(enc(p));}return b.toString();}
+ String key(String name){return prefix.isEmpty()?name:prefix+"/"+name;}
+ static byte[] hash(byte[] data)throws Exception{return MessageDigest.getInstance("SHA-256").digest(data);}
+ static String hex(byte[] data){StringBuilder b=new StringBuilder();for(byte x:data)b.append(String.format(Locale.ROOT,"%02x",x&255));return b.toString();}
+ static byte[] sign(byte[] k,String s)throws Exception{Mac m=Mac.getInstance("HmacSHA256");m.init(new SecretKeySpec(k,"HmacSHA256"));return m.doFinal(s.getBytes(StandardCharsets.UTF_8));}
+ static String fileHash(File f)throws Exception{MessageDigest md=MessageDigest.getInstance("SHA-256");try(InputStream in=new FileInputStream(f)){byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)md.update(b,0,n);}return hex(md.digest());}
+ HttpURLConnection request(String method,String object,Map<String,String> params,File file,boolean noOverwrite)throws Exception{
+  String uri="/"+enc(bucket)+(object==null?"":"/"+path(key(object)));TreeMap<String,String> q=new TreeMap<>();for(Map.Entry<String,String> e:params.entrySet())q.put(enc(e.getKey()),enc(e.getValue()));StringJoiner query=new StringJoiner("&");for(Map.Entry<String,String> e:q.entrySet())query.add(e.getKey()+"="+e.getValue());String qs=query.toString();URL url=LibraryImport.checked(endpoint+uri+(qs.isEmpty()?"":"?"+qs));
+  SimpleDateFormat fmt=new SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'",Locale.US);fmt.setTimeZone(TimeZone.getTimeZone("UTC"));String stamp=fmt.format(new Date()),day=stamp.substring(0,8),scope=day+"/"+region+"/s3/aws4_request",payload=file==null?hex(hash(new byte[0])):fileHash(file);
+  String host=url.getAuthority().toLowerCase(Locale.ROOT);String headers="host:"+host+"\n"+(noOverwrite?"if-none-match:*\n":"")+"x-amz-content-sha256:"+payload+"\nx-amz-date:"+stamp+"\n";String signed="host;"+(noOverwrite?"if-none-match;":"")+"x-amz-content-sha256;x-amz-date";
+  String canonical=method+"\n"+uri+"\n"+qs+"\n"+headers+"\n"+signed+"\n"+payload;
+  String toSign="AWS4-HMAC-SHA256\n"+stamp+"\n"+scope+"\n"+hex(hash(canonical.getBytes(StandardCharsets.UTF_8)));
+  byte[] k=sign(sign(sign(sign(("AWS4"+secret).getBytes(StandardCharsets.UTF_8),day),region),"s3"),"aws4_request");String auth="AWS4-HMAC-SHA256 Credential="+access+"/"+scope+", SignedHeaders="+signed+", Signature="+hex(sign(k,toSign));
+  HttpURLConnection c=(HttpURLConnection)url.openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(12000);c.setReadTimeout(30000);c.setRequestMethod(method);c.setRequestProperty("x-amz-content-sha256",payload);c.setRequestProperty("x-amz-date",stamp);c.setRequestProperty("Authorization",auth);if(noOverwrite)c.setRequestProperty("If-None-Match","*");
+  try{if(file!=null){c.setDoOutput(true);c.setFixedLengthStreamingMode(file.length());try(InputStream in=new FileInputStream(file);OutputStream out=c.getOutputStream()){LibraryImport.copy(in,out,LibraryImport.MAX_GAME);}}int status=c.getResponseCode();if(status<200||status>=300)throw new IOException("S3 HTTP "+status+(status==412?" (object already exists)":""));return c;}catch(Exception e){c.disconnect();throw e;}
+ }
+ void put(File f,String name,boolean noOverwrite)throws Exception{HttpURLConnection c=request("PUT",name,Collections.emptyMap(),f,noOverwrite);c.disconnect();}
+ void get(String name,File dest,long limit)throws Exception{HttpURLConnection c=request("GET",name,Collections.emptyMap(),null,false);try(InputStream in=c.getInputStream();OutputStream out=new FileOutputStream(dest)){if(LibraryImport.copy(in,out,limit)==0)throw new IOException("Empty object");}finally{c.disconnect();}}
+ Set<String> list()throws Exception{
+  Set<String> result=new LinkedHashSet<>();String continuation="",base=prefix.isEmpty()?"":prefix+"/";
+  for(int page=0;page<20;page++){Map<String,String> p=new HashMap<>();p.put("list-type","2");p.put("prefix",base);p.put("delimiter","/");if(!continuation.isEmpty())p.put("continuation-token",continuation);
+   HttpURLConnection c=request("GET",null,p,null,false);String next="";boolean truncated=false;try(InputStream in=c.getInputStream()){ByteArrayOutputStream data=new ByteArrayOutputStream();LibraryImport.copy(in,data,LibraryImport.MAX_PAGE);XmlPullParser x=Xml.newPullParser();x.setInput(new ByteArrayInputStream(data.toByteArray()),"UTF-8");for(int ev=x.getEventType();ev!=XmlPullParser.END_DOCUMENT;ev=x.next()){if(ev==XmlPullParser.START_TAG){String tag=x.getName();if(tag.equals("Key")){String key=x.nextText();if(key.startsWith(base)){String name=key.substring(base.length());if(!name.contains("/")&&!name.isEmpty())result.add(name);}}else if(tag.equals("NextContinuationToken"))next=x.nextText();else if(tag.equals("IsTruncated"))truncated="true".equals(x.nextText());}}}finally{c.disconnect();}
+   if(!truncated)return result;if(next.isEmpty()||next.equals(continuation))throw new IOException("Invalid S3 pagination");continuation=next;
+  }throw new IOException("S3 library exceeds 20 listing pages");
+ }
+}

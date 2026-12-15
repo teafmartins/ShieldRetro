@@ -8,7 +8,7 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 
 *ZX Spectrum gameplay running on NVIDIA Shield TV (2017), using the ShieldRetro web manager.*
 
-## Current version: 0.2.11
+## Current version: 0.2.12
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -16,8 +16,8 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 - Touch controls, PC keyboard mapping, and browser gamepad support where available.
 - Experimental Remote Play using JPEG frames, up to 10 fps, without remote audio.
 - Persistent volume, JPEG quality and remote input settings.
-- Automatic emulator selection for recognized Spectrum and Amiga formats.
-- GitHub Actions downloads ARM64 Fuse and PUAE cores and packages them in the APK.
+- Automatic emulator selection for recognized Spectrum, Amiga and NES formats.
+- GitHub Actions downloads ARM64 Fuse, PUAE and Nestopia UE cores and packages them in the APK.
 
 The Java and native C++ build succeeded for an earlier prototype. The current version and bundled cores still require build and device validation. This is not yet a ready-to-play distribution.
 
@@ -60,6 +60,7 @@ Published CI APKs now require a permanent signing key. Pull requests build and l
 | --- | --- | --- |
 | ZX Spectrum | Fuse | TAP, TZX, SNA, Z80, SZX |
 | Commodore Amiga | PUAE | ADF, ADZ, LHA, HDF, IPF, DMS |
+| Nintendo NES / Famicom | Nestopia UE | NES, FDS, UNF, UNIF |
 
 Recognized extensions determine the suggested emulator, not guaranteed compatibility. Unknown or ambiguous formats require manual selection. Games and proprietary BIOS files, including Amiga Kickstart ROMs, are not included. Import legally obtained files through the web manager (up to 256 MiB per file).
 
@@ -84,7 +85,7 @@ Import a game or BIOS, select a game and leave the emulator on Automatic for rec
 
 HTTP does not encrypt the access token. Use only a trusted private network or VPN. Never expose the manager or ADB ports directly to the internet. A single administrative token is displayed on the TV; user roles, QR pairing and granular permissions are not yet implemented.
 
-Remote input uses polling rather than WebSocket and may miss short presses. Some browsers restrict the Gamepad API on HTTP origins. Mouse input, native remote keyboard, overlays, save states, persistent SRAM, multi-disk handling, per-game options, direct USB/NAS import, cover art, automatic core updates, H.264/WebRTC/Opus and backups remain planned.
+Remote input uses polling rather than WebSocket and may miss short presses. Some browsers restrict the Gamepad API on HTTP origins. Mouse input, native remote keyboard, overlays, save states, persistent SRAM, multi-disk handling, per-game options, native SMB/NFS clients, automatic metadata scraping, automatic core updates, H.264/WebRTC/Opus and save-state backups remain planned.
 
 ## Initial test checklist
 
@@ -126,3 +127,27 @@ Spectrum games now default to Original computer keyboard mode, so Space, Enter a
 
 ## Advanced controller mapping (v0.2.11)
 Controller Mapping stores a separate profile on the Shield for each game and player. Each of 16 logical controller inputs can send a Libretro joystick action, a computer key, both or neither. Profiles apply to Android controllers and the first browser gamepad (assigned to the selected remote player). D-pad and left analog stick share directional inputs; triggers are digital. Use Detect controllers and Identify next button (Shield capture requires a running game). Presets include default joystick, QAOP + Space, Sinclair keyboard 67890 and cursor keys + Space. Copy profiles between games and save changes without restarting the current game. Browser Gamepad API availability depends on the browser and secure-context restrictions. Core joystick type (e.g. Kempston) remains a separate core option. Right stick axes, arbitrary physical button discovery and multiple simultaneous browser gamepads are not yet supported. Hardware testing is required.
+
+
+
+## Online imports and storage (v0.2.12)
+
+- In the web manager, open **Import from URL**. Paste a direct HTTP(S) game/ZIP link or scan a normal HTML page. Select a discovered game link and optionally choose an image from the page or paste a direct cover URL. The filename override is useful for download endpoints without a game extension.
+- **Download and import** saves the game; **Download and play** also starts the first imported game. The temporary destination uses the Shield application cache, is discarded when the service is recreated, and is not backed up. Permanent imports use the local library and are copied to the selected external destination, if configured.
+- ZIP files are opened as data, and recognized game entries are extracted individually (no directory traversal, nested archive extraction or executable installation). Downloads and total extracted game data are capped at 256 MiB per archive, 1,000 entries, with a 2 MiB page scan and 5 MiB cover limit. Duplicate games are not overwritten. Multi-disk games remain individual files.
+- Cover art is optional; use a local file, an image URL or a discovered image. No external database, copyrighted cover collection or game catalog is bundled. Scan supports static HTML links and image references, not arbitrary scripts, login flows or CAPTCHA.
+- On the TV, choose **Choose library storage folder** to grant Android Storage Access Framework access to a writable folder on supported USB disks, SD cards or installed network/cloud document providers. Availability depends on the Shield firmware and installed document providers; direct SMB and NFS clients are not built in.
+- For S3-compatible storage, select **Configure S3 library** on the TV. Enter an HTTPS endpoint without a path, bucket, region, access key, secret key and optional object prefix. The app uses path-style SigV4 requests; ensure the endpoint supports path-style access and conditional writes. The secret is encrypted with Android Keystore and never sent to the web manager. Use a dedicated least-privilege key with ListBucket scoped to the prefix and GetObject/PutObject on that prefix. AWS temporary session tokens are not supported. No bucket-wide public access is required.
+- In the web manager, **Library storage → Refresh storage** copies new recognized games and ShieldRetro cover files from the configured folder or S3 prefix into the local library. **Back up library** copies locally stored games and covers that are not already present. Existing objects are not deleted; existing games are not replaced. Cover updates explicitly replace the corresponding cover. **Use local storage only** disables external backing without deleting remote files. New permanent imports automatically copy to the configured destination.
+- Storage is a local-cache-plus-backing-store model, not remote streaming: refresh currently downloads the entire set of missing recognized games, and requires sufficient local free space. Existing local files are skipped by filename, not compared by checksum. S3 is limited to 20 listing pages per refresh. Sync does not download ZIP archives from a storage folder; use URL import for archives. Save RAM, BIOS and controller profiles are not included in library backup.
+- S3 public or presigned HTTPS download links and NAS-hosted HTTP(S) directories can also be used as import sources. HTTP imports are allowed for private LAN servers; prefer HTTPS and never expose the manager publicly. Only trusted administrators should provide URLs. Import uses no browser cookies or website credentials. Download only games and covers you are entitled to use.
+- Nestopia UE is bundled by the core fetching script, with automatic NES/Famicom detection and the existing controller profiles. Famicom Disk System titles may require a legally supplied `disksys.rom` BIOS. Core availability, Android folder access, S3 interoperability and hardware gameplay must be verified with the APK.
+
+### Test checklist
+
+1. Import an authorized NES homebrew .nes file, then launch using Automatic. Check both players and controller mapping.
+2. Scan a static directory page with relative ZIP, NES and cover links. Import a ZIP with two supported games; verify both are listed.
+3. Test duplicate filenames, an unsupported ZIP, oversized files and invalid cover data. Existing games must remain intact.
+4. Import temporarily; restart the service and verify the session game disappears.
+5. Select a writable USB/SD folder, import a game and cover, back up existing files, then refresh with a new file in the folder.
+6. Configure a test S3 bucket/prefix with scoped credentials; import/backup, verify objects and refresh from an empty local cache. Test wrong credentials, unavailable storage and an existing destination object.
