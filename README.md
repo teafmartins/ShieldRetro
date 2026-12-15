@@ -8,7 +8,7 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 
 *ZX Spectrum gameplay running on NVIDIA Shield TV (2017), using the ShieldRetro web manager.*
 
-## Current version: 0.2.8
+## Current version: 0.2.9
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -117,3 +117,6 @@ Keyboard and touch input changes now trigger immediate serialized HTTP requests,
 
 ## Game compatibility profiles (v0.2.8)
 Game configuration saves per-game Libretro option overrides on the Shield. Run the intended core once, then Read core options to discover its advertised model, memory, firmware and other supported values. Unsupported overrides fall back to the core default and are recorded in diagnostics. The A500 starter profile requests puae_model=A500, subject to core validation. BIOS manager lists imported firmware names, sizes and MD5 hashes for comparison with the official core documentation; it does not supply ROMs or automatically certify compatibility. Core diagnostics displays recent core log messages. Mouse input, disk swapping, alternative PUAE core and native process isolation remain pending. Hardware validation is required.
+
+## Kickstart ROM import (v0.2.9)
+Open BIOS manager and choose Add Kickstart ROMs. Multiple files can be imported in one operation. Recognized unencrypted ROMs are identified by MD5 using the [PUAE firmware reference](https://docs.libretro.com/library/puae/#bios), saved under canonical filenames, and shown in the firmware inventory. Existing different files are never overwritten. Unrecognized files are rejected by automatic import; generic BIOS import remains available for encrypted ROMs and rom.key. No proprietary firmware is distributed. Relaunch the game after importing. Device testing is required.
