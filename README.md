@@ -1,51 +1,92 @@
-# Shield Retro 0.1.0 — protótipo técnico
+# ShieldRetro
 
-Projeto Android TV ARM64 para NVIDIA Shield 2017. Não é firmware e não substitui o launcher. A versão é um protótipo de código-fonte, sem APK compilado nem validação em Android real.
+ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initially targeting the NVIDIA Shield TV (2017). It runs as a regular Android application without root access, replacing neither the original firmware nor the Android TV launcher.
 
-## Compilar
+## Current version: 0.2.0
 
-Windows / VS Code ou Android Studio: instalar JDK 17, Android SDK 35, NDK (por exemplo 27.0.12077973), CMake 3.22.1, Gradle 8.9 e ADB (Platform Tools). Abrir esta pasta no Android Studio ou executar `gradle :app:assembleDebug` na raiz. O Gradle Wrapper não está incluído; pode ser criado localmente com `gradle wrapper --gradle-version 8.9`. APK esperado em `app/build/outputs/apk/debug/app-debug.apk`.
+- Android TV interface and foreground emulation service.
+- Web manager for desktop and mobile browsers.
+- Local multiplayer input with up to four controller slots.
+- Touch controls, PC keyboard mapping, and browser gamepad support where available.
+- Experimental Remote Play using JPEG frames, up to 10 fps, without remote audio.
+- Persistent volume, JPEG quality and remote input settings.
+- Automatic emulator selection for recognized Spectrum and Amiga formats.
+- GitHub Actions downloads ARM64 Fuse and PUAE cores and packages them in the APK.
 
-Na Shield, ativar Developer Options e Network debugging, aceitar a autorização ADB e instalar com `powershell -ExecutionPolicy Bypass -File .\installer\Install.ps1 -ShieldIP 192.168.1.100 -CoreDirectory C:\RetroCores`. Substituir IP e pasta pelos reais. O parâmetro de cores é opcional. O instalador usa `run-as`, portanto é para a build debug. Não usar em equipamento de produção. Desativar network debugging depois.
+The Java and native C++ build succeeded for an earlier prototype. The current version and bundled cores still require build and device validation. This is not yet a ready-to-play distribution.
 
-## Núcleos e jogos
+## Build with GitHub Actions
 
-Obter cores Android arm64-v8a de fonte confiável, como https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/ (extrair os .so). Candidatos iniciais: PUAE, Fuse, VICE, Snes9x, Genesis Plus GX. Não estão incluídos nem testados. Não utilizar núcleos que exigem OpenGL/Vulkan nesta versão. O código implementa uma parte da ABI Libretro, não o frontend completo. Alguns cores necessitam de opções/callbacks ainda ausentes e podem não iniciar ou ter controlos errados. Não há deteção automática de cores por jogo.
+Open [Actions](https://github.com/teafmartins/ShieldRetro/actions), select **Build Shield Retro APK**, and run the workflow on the main branch. Pushes to main or master also trigger builds.
 
-Abrir Shield Retro na TV. A aplicação apresenta o IP e token. Abrir `http://IP:8080` no PC ou telemóvel e introduzir o token. Importar os próprios jogos/BIOS no backoffice (até 256 MiB cada), selecionar um jogo e core, lançar. Não são distribuídos ROMs comerciais nem Kickstart. Cores são código nativo com privilégios da aplicação: instalar apenas fontes confiáveis via ADB.
+After a successful run, download the **ShieldRetro-APK** artifact and extract ShieldRetro-debug.apk and SHA256SUMS.txt.
 
-## Implementado no código
+The workflow uses Java 17, Gradle 8.9, Android SDK 35, NDK 27.0.12077973 and CMake 3.22.1. It compiles Java and the native ARM64 library, packages emulator cores and runs Android lint. Emulator binaries are downloaded from the nightly Libretro buildbot; upstream versions are not yet pinned, so builds are not reproducible.
 
-- Activity Android TV, serviço foreground, biblioteca de ficheiros, importação, lançamento manual.
-- JNI / Libretro: dlopen, callbacks básicos, framebuffer RGB565/XRGB8888/0RGB1555, áudio PCM local, quatro máscaras joypad, subconjunto teclado físico.
-- Backoffice HTTP com token, volume local, qualidade JPEG, ativar/desativar comando/stream, configuração persistente.
-- Comando tátil e teclado do PC mapeado a joypad; gamepad via browser quando disponível; quatro slots manuais (não exclusivos). Input remoto expira após 750 ms.
-- Remote Play experimental: pedidos HTTP JPEG até 10 fps, sem som remoto. Não WebRTC/H.264. O serviço pode manter emulação com UI fechada, mas coexistência com Netflix e suspensão da Shield não foram testadas.
+## Build locally
 
-## Segurança e limitações
+Install the same Java, Android SDK, NDK, CMake and Gradle versions listed above, plus Android Platform Tools (ADB). Run the following from the repository root in a Bash-compatible environment (with curl, unzip and readelf installed):
 
-HTTP sem TLS: rede privada confiável ou VPN exclusivamente. Não abrir portas na Internet. Token único administrativo exibido na TV; sem perfis, QR ou permissões granulares. Endpoint de input usa polling, não WebSocket; pode perder toques curtos. Navegadores podem bloquear Gamepad API em contexto HTTP. O protótipo não implementa rato, teclado remoto nativo, overlays, save states, SRAM persistente, disco múltiplo, configuração por jogo, NAS/USB importação direta, capas, atualizações de cores, H.264/WebRTC/Opus, backups nem interface bilingue completa. Não é uma versão pronta a jogar.
+```bash
+bash scripts/fetch-cores.sh
+gradle :app:assembleDebug :app:lintDebug
+```
 
-## Teste inicial
+The Gradle wrapper is not included. It can be generated with gradle wrapper --gradle-version 8.9. The APK is created at app/build/outputs/apk/debug/app-debug.apk.
 
-1. Instalar build debug; verificar que Android TV permanece intacto.
-2. Abrir backoffice na LAN e verificar token errado/correto.
-3. Importar um jogo legal simples e core de software; confirmar imagem, som e saída por Back.
-4. Testar dois comandos físicos e depois comando remoto no slot 2; verificar libertação dos botões ao perder ligação.
-5. Alterar volume/qualidade; reiniciar aplicação e confirmar persistência.
-6. Testar remote play, sair para Home, verificar comportamento e temperatura. Não assumir compatibilidade com outros apps em simultâneo.
+## Install on NVIDIA Shield
 
-Referência ABI: https://github.com/libretro/libretro-common/blob/master/include/libretro.h
+Enable Developer Options and Network debugging on the Shield, then authorize your trusted computer when prompted. Install Android Platform Tools on the computer.
 
-## GitHub Actions (cloud build)
+```powershell
+adb connect 192.168.1.100:5555
+adb -s 192.168.1.100:5555 install -r ShieldRetro-debug.apk
+adb -s 192.168.1.100:5555 shell am start -n net.shieldretro/.MainActivity
+```
 
-Upload the **contents** of this project to the root of a GitHub repository, including `.github/workflows/build-apk.yml`. Push to `main` or `master`, or start the workflow manually from Actions > Build Shield Retro APK > Run workflow.
+Replace the example IP address with the Shield's actual IP address. Alternatively, use installer/Install.ps1 with -ShieldIP and -Apk. Its optional -CoreDirectory parameter installs trusted manual cores using run-as, which is available for debug builds. Disable network debugging after use.
 
-On success, download the `ShieldRetro-APK` artifact from the workflow run and extract `ShieldRetro-debug.apk`. The artifact includes a SHA-256 checksum. Install using `adb install -r ShieldRetro-debug.apk` after connecting to your Shield, or pass `-Apk` to `installer/Install.ps1`.
+Debug signing keys may differ between GitHub-hosted runners. Updates can fail with INSTALL_FAILED_UPDATE_INCOMPATIBLE. Do not uninstall without backing up your data. A persistent signing key must be configured securely for reliable upgrades; never commit a keystore or password.
 
-The workflow pins Java 17, Gradle 8.9, Android SDK 35, NDK 27.0.12077973 and CMake 3.22.1. It compiles Java and the native ARM64 library and runs Android lint. It does not build or bundle third-party emulator cores or ROMs.
+## Games and emulator cores
 
-This is a debug build. GitHub-hosted runners may generate different debug signing keys between runs. Updating a previous install can therefore fail with INSTALL_FAILED_UPDATE_INCOMPATIBLE. Do not uninstall without backing up data. A persistent signing key stored securely in GitHub Secrets is required for reliable updates; do not commit a keystore or password. The workflow has not yet been executed on GitHub.
+| System | Core | Recognized extensions |
+| --- | --- | --- |
+| ZX Spectrum | Fuse | TAP, TZX, SNA, Z80, SZX |
+| Commodore Amiga | PUAE | ADF, ADZ, LHA, HDF, IPF, DMS |
 
-## v0.2.0 (experimental)
-The GitHub workflow fetches ARM64 Fuse and PUAE from Libretro's nightly buildbot before building and packages them as native libraries. Builds are not reproducible until upstream versions are pinned. The automatic selector supports Spectrum TAP/TZX/SNA/Z80/SZX and Amiga ADF/ADZ/LHA/HDF/IPF/DMS; ambiguous or unknown formats require manual selection. Actual core compatibility and BIOS requirements need device testing. Amiga Kickstart ROMs are not included. Before distributing APKs publicly, review upstream core licenses and provide corresponding source as required. Existing app-private data and manual cores are retained by a same-signature update.
+Recognized extensions determine the suggested emulator, not guaranteed compatibility. Unknown or ambiguous formats require manual selection. Games and proprietary BIOS files, including Amiga Kickstart ROMs, are not included. Import legally obtained files through the web manager (up to 256 MiB per file).
+
+Manual ARM64 cores may be obtained from trusted sources such as https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/. Native cores execute with application privileges. Do not install untrusted libraries. Hardware-rendered OpenGL/Vulkan cores are not supported by this prototype. The frontend implements only part of the Libretro ABI; missing callbacks, BIOS files and options can prevent individual games from starting.
+
+Before distributing APKs publicly, review each core's license and provide corresponding source and notices where required.
+
+## Web manager
+
+Open ShieldRetro on the television. The application displays its IP address and access token. Open http://SHIELD-IP:8080 on a PC or mobile device connected to the same trusted network, enter the token and connect.
+
+Import a game or BIOS, select a game and leave the emulator on Automatic for recognized formats. Press Play and check the status. Enable the remote gameplay preview to view the game in the browser.
+
+## Technical details
+
+- JNI / Libretro: dynamic core loading, basic callbacks, RGB565/XRGB8888/0RGB1555 framebuffer, local PCM audio, four joypad masks and a subset of physical keyboard input.
+- HTTP web manager with token authentication; settings are stored persistently.
+- Touch and PC keyboard input mapped to joypad controls, with browser gamepad support where permitted; four manually assigned, non-exclusive slots. Remote input expires after 750 ms.
+- The foreground service can keep emulation running with the UI closed, but simultaneous use of other TV apps and suspend behavior remain untested.
+
+## Security and limitations
+
+HTTP does not encrypt the access token. Use only a trusted private network or VPN. Never expose the manager or ADB ports directly to the internet. A single administrative token is displayed on the TV; user roles, QR pairing and granular permissions are not yet implemented.
+
+Remote input uses polling rather than WebSocket and may miss short presses. Some browsers restrict the Gamepad API on HTTP origins. Mouse input, native remote keyboard, overlays, save states, persistent SRAM, multi-disk handling, per-game options, direct USB/NAS import, cover art, automatic core updates, H.264/WebRTC/Opus and backups remain planned.
+
+## Initial test checklist
+
+1. Install the debug build and confirm Android TV is unchanged.
+2. Open the LAN web manager and verify invalid and valid token handling.
+3. Import a legally obtained game, launch it with the appropriate software core, and verify video, audio and Back navigation.
+4. Test two physical controllers and a remote controller in slot 2; verify buttons are released after a connection loss.
+5. Change volume and quality, restart the application and verify persistence.
+6. Test Remote Play and returning to Home; check behavior and temperature. Do not assume compatibility with simultaneous TV applications.
+
+See the [development roadmap](documentation/ROADMAP.md) and the [Libretro ABI reference](https://github.com/libretro/libretro-common/blob/master/include/libretro.h).

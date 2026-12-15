@@ -1,9 +1,19 @@
-# Plano para v1.0
+# Roadmap to v1.0
 
-P0: compilação real, testes Shield 2017, matriz de cores PUAE/Fuse/VICE, opções Libretro, suporte WHDLoad e BIOS, portas joystick por sistema, teclado/rato, save states e SRAM. Criar testes com core sintético e perfis por jogo.
+English is the default language for the entire project: Android TV interface, web manager, mobile controls, error messages, documentation, code comments and release notes.
 
-P1: catálogo SQLite, detetar sistema/extensão, metadados autorizados, SAF USB, SMB com credenciais protegidas, cache e importação em massa. Interface TV e backoffice PT/EN. QR com token temporário, separação administrador/jogador, rate limiting, perfis, mapeamento e controlo parental.
+## P0 — Emulation and device validation
 
-P2: substituir polling por WebSocket ou WebRTC DataChannel, MediaCodec H.264 e Opus, sinalização WebRTC e player browser, fallback JPEG. Validar hardware e latência, 720p60 a 5 Mbps como objetivo inicial; transmissão com áudio e jogo remoto sem TV, rede local e VPN. Não prometer headless enquanto não testado.
+Complete cloud builds and NVIDIA Shield 2017 tests. Build a PUAE/Fuse/VICE compatibility matrix, support Libretro options, WHDLoad and BIOS handling, system-specific joystick ports, keyboard and mouse input, save states and SRAM. Add synthetic-core tests and per-game profiles.
 
-P3: instalador com cores redistribuíveis (auditoria das licenças de cada core), catálogo de freeware autorizado, atualizações assinadas, backup e recuperação. Documentar configuração automática e testes de aceitação por sistema.
+## P1 — Library and administration
+
+Add a SQLite catalog, system and extension detection, authorized metadata, USB Storage Access Framework integration, SMB with protected credentials, caching and bulk imports. Improve the English TV interface and web manager. Add temporary QR pairing tokens, administrator/player separation, rate limiting, profiles, controller mapping and parental controls.
+
+## P2 — Remote Play
+
+Replace polling with WebSocket or WebRTC DataChannel. Implement MediaCodec H.264, Opus, WebRTC signaling and browser playback with JPEG fallback. Validate hardware support and latency; target 720p60 at 5 Mbps initially. Add remote audio and headless gameplay on LAN and VPN. Headless mode must not be advertised as supported until tested.
+
+## P3 — Distribution
+
+Provide an installer with redistributable cores after reviewing their licenses, an authorized freeware catalog, signed updates, backup and recovery. Document automatic configuration and acceptance tests for each system.
