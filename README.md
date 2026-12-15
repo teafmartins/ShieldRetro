@@ -2,6 +2,12 @@
 
 ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initially targeting the NVIDIA Shield TV (2017). It runs as a regular Android application without root access, replacing neither the original firmware nor the Android TV launcher.
 
+## Screenshots
+
+![ShieldRetro Web Manager — Chuckie Egg](shieldRetro_example.png)
+
+*ZX Spectrum gameplay running on NVIDIA Shield TV (2017), using the ShieldRetro web manager.*
+
 ## Current version: 0.2.7
 
 - Android TV interface and foreground emulation service.
