@@ -8,7 +8,7 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 
 *ZX Spectrum gameplay running on NVIDIA Shield TV (2017), using the ShieldRetro web manager.*
 
-## Current version: 0.2.23
+## Current version: 0.2.24
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -17,7 +17,7 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 - Experimental Remote Play using JPEG frames, up to 10 fps, without remote audio.
 - Persistent volume, JPEG quality and remote input settings.
 - Automatic emulator selection for recognized Spectrum, Amiga, NES, SNES, Mega Drive, Game Boy and PlayStation formats.
-- GitHub Actions downloads ARM64 Fuse, PUAE, Nestopia UE, Snes9x, Genesis Plus GX, mGBA and PCSX ReARMed cores and packages them in the APK.
+- GitHub Actions downloads ARM64 Fuse, PUAE, Nestopia UE, Snes9x, Genesis Plus GX, mGBA PCSX ReARMed and experimental SwanStation cores and packages them in the APK.
 
 The Java and native C++ build succeeded for an earlier prototype. The current version and bundled cores still require build and device validation. This is not yet a ready-to-play distribution.
 
@@ -203,7 +203,7 @@ The header now includes four bundled SVG logo images instead of the previous tex
 
 The native APK opens directly into a game library with a responsive, scrollable cover grid, game titles, system labels and filters for Spectrum, Amiga, NES and SNES. Missing covers display colored system placeholders; existing covers from the web manager are loaded asynchronously with a bounded bitmap cache. Use the TV remote D-pad or left analog stick to navigate, and OK or controller A to launch. Back stops emulation and returns to the library with the last selection. The Settings dialog keeps the web-manager address/token, emulator override, external folder, S3 configuration and external-library refresh. Browser pairing requests appear above the library when pending. The local library refreshes automatically while the menu is visible. Physical Shield TV layout and controller focus behavior must be validated on hardware.
 
-## v0.2.23 — Mega Drive, Game Boy Advance and PlayStation
+## v0.2.22 — Mega Drive, Game Boy Advance and PlayStation
 
 The three new ARM64 cores are packaged by the fetch script, with system filters in the TV and web libraries and bundled SVG system logos in the web header. Sega Master System/Game Gear and Game Boy/Game Boy Color are grouped with their corresponding core's library filter. Automatic mode uses 4:3 for Mega Drive and PS1; handheld systems keep the native framebuffer ratio. Keyboard presets include Z/X/A/S and Q/W for additional buttons. PS1 uses software graphics and digital controller input; analog controls, enhanced hardware rendering, disk swapping and reliable memory-card/save-state persistence are not yet implemented.
 
@@ -214,3 +214,13 @@ Game downloads, uploads and total ZIP extraction are now capped at 1 GiB, supers
 Core references and licenses: [Genesis Plus GX](https://docs.libretro.com/library/genesis_plus_gx/) (non-commercial core license), [mGBA](https://docs.libretro.com/library/mgba/) (MPLv2.0), [PCSX ReARMed](https://docs.libretro.com/library/pcsx_rearmed/) (GPLv2). Review core redistribution obligations before distributing builds.
 
 Logo sources (Wikimedia Commons, trademarks remain with their owners): [Mega Drive](https://commons.wikimedia.org/wiki/File:MegaDriveJPLogo.svg), [Game Boy Advance](https://commons.wikimedia.org/wiki/File:Game_Boy_Advance_logo.svg), [PlayStation](https://commons.wikimedia.org/wiki/File:PlayStation_logo.svg).
+
+
+## v0.2.24 — PlayStation compatibility and diagnostics
+
+- PCSX ReARMed remains the automatic PS1 core. For a game that stalls, open **Game configuration → PS1 maximum compatibility → Save and play**. The profile requests interpreter mode, single-threaded GPU, automatic BIOS/region, no boot logo or frame skipping; it is slower and is not a guaranteed game fix. Core option values are matched case-insensitively when necessary.
+- **Try SwanStation (software)** selects the experimental ARM64 alternative, constrained to software rendering because ShieldRetro does not implement a Libretro hardware graphics context. Alternatively select SwanStation from Emulator core. Use a valid PS1 BIOS. Device validation is required; graphics enhancement and hardware rendering are not implemented.
+- BIOS manager has dedicated PS1 and GBA import controls. Known firmware is validated by MD5 and canonical filename; different installed files are preserved. The generic BIOS import remains available. No proprietary ROMs are included. A warning is displayed when launching PS1 without a verified BIOS.
+- Direct keyboard PS1 controls: arrows, Enter (Start), Tab (Select), Z/Space (Cross), X (Circle), A (Square), S (Triangle), Q/W (L1/R1), 1/2 (L2/R2). Web and physical controller mappings remain available.
+- Core diagnostics includes load stages, applied option values, step count, time since last completed step, input mask and native video callback counts. Copy the diagnostics while the game is stalled. Compare with a known-good legally obtained disc image; CHD verification is recommended for suspected damaged content.
+- References: [PCSX ReARMed](https://docs.libretro.com/library/pcsx_rearmed/), [SwanStation](https://github.com/libretro/swanstation), [mGBA](https://docs.libretro.com/library/mgba/). Review core licenses before redistribution.
