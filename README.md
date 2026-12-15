@@ -46,7 +46,7 @@ adb -s 192.168.1.100:5555 shell am start -n net.shieldretro/.MainActivity
 
 Replace the example IP address with the Shield's actual IP address. Alternatively, use installer/Install.ps1 with -ShieldIP and -Apk. Its optional -CoreDirectory parameter installs trusted manual cores using run-as, which is available for debug builds. Disable network debugging after use.
 
-Debug signing keys may differ between GitHub-hosted runners. Updates can fail with INSTALL_FAILED_UPDATE_INCOMPATIBLE. Do not uninstall without backing up your data. A persistent signing key must be configured securely for reliable upgrades; never commit a keystore or password.
+Published CI APKs now require a permanent signing key. Pull requests build and lint but do not publish installable APKs. Local debug builds use a different key unless explicitly signed with the same permanent key. See [Signing setup](documentation/SIGNING.md). The first migration from an old debug key requires a one-time uninstall after backup; future upgrades with the same signing key preserve application data.
 
 ## Games and emulator cores
 

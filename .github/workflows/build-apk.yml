@@ -30,13 +30,35 @@ jobs:
         run: bash scripts/fetch-cores.sh
       - name: Build and lint
         run: gradle --no-daemon :app:assembleDebug :app:lintDebug --stacktrace
+      - name: Sign APK with permanent key
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SHIELDRETRO_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.SHIELDRETRO_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.SHIELDRETRO_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$KEYSTORE_BASE64" || -z "$KS_PASS" ]]; then
+            echo "::error::Configure SHIELDRETRO_KEYSTORE_BASE64 and SHIELDRETRO_KEYSTORE_PASSWORD before publishing APKs."
+            exit 1
+          fi
+          umask 077
+          keystore="$(mktemp "$RUNNER_TEMP/shieldretro.XXXXXX")"
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$signer" sign --ks "$keystore" --ks-key-alias shieldretro --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out "$RUNNER_TEMP/ShieldRetro-signed.apk" app/build/outputs/apk/debug/app-debug.apk
+          "$signer" verify --verbose --print-certs "$RUNNER_TEMP/ShieldRetro-signed.apk"
       - name: Prepare APK
+        if: github.event_name != 'pull_request'
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/ShieldRetro-debug.apk
+          cp "$RUNNER_TEMP/ShieldRetro-signed.apk" dist/ShieldRetro-debug.apk
           cd dist
           sha256sum ShieldRetro-debug.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
           name: ShieldRetro-APK
           path: dist/
