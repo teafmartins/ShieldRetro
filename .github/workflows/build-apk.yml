@@ -26,6 +26,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Fetch ARM64 emulator cores
+        run: bash scripts/fetch-cores.sh
       - name: Build and lint
         run: gradle --no-daemon :app:assembleDebug :app:lintDebug --stacktrace
       - name: Prepare APK
@@ -45,5 +47,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ShieldRetro-lint
-          path: app/build/reports/lint-results-debug.*
+          path: |
+            app/build/reports/lint-results-debug.*
+            app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
           if-no-files-found: ignore
