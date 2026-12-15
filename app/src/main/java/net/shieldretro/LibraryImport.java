@@ -16,10 +16,10 @@ import org.jsoup.nodes.Element;
 
 /** Download and stage content as data only. Remote storage is accessed through Android's document provider. */
 final class LibraryImport {
- static final long MAX_GAME=256L*1024*1024, MAX_COVER=5L*1024*1024, MAX_PAGE=2L*1024*1024;
+ static final long MAX_GAME=1024L*1024*1024, MAX_COVER=5L*1024*1024, MAX_PAGE=2L*1024*1024;
  final RetroService service; final File temporary;
  LibraryImport(RetroService s){service=s;File cache=s.getCacheDir();File[] stale=cache.listFiles((d,n)->n.startsWith("session-games-"));if(stale!=null)for(File folder:stale){File[] old=folder.listFiles();if(old!=null)for(File f:old)f.delete();folder.delete();}temporary=new File(cache,"session-games-"+UUID.randomUUID());temporary.mkdirs();}
- static boolean game(String n){return n!=null&&n.toLowerCase(Locale.ROOT).matches(".*\\.(tap|tzx|sna|z80|szx|adf|adz|lha|hdf|ipf|dms|nes|fds|unf|unif|sfc|smc|fig|swc|bs)$");}
+ static boolean game(String n){return n!=null&&n.toLowerCase(Locale.ROOT).matches(".*\\.(tap|tzx|sna|z80|szx|adf|adz|lha|hdf|ipf|dms|nes|fds|unf|unif|sfc|smc|fig|swc|bs|md|gen|smd|bin|sms|gg|gba|gb|gbc|chd|pbp|iso|img|cue)$");}
  static boolean archive(String n){return n!=null&&n.toLowerCase(Locale.ROOT).endsWith(".zip");}
  static boolean image(String n){return n!=null&&n.toLowerCase(Locale.ROOT).matches(".*\\.(jpg|jpeg|png|webp)$");}
  static String basename(String n){n=n.replace('\\','/');n=n.substring(n.lastIndexOf('/')+1).replaceAll("[\\p{Cntrl}]","_").trim();if(n.length()>180||n.equals(".")||n.equals("..")||n.isEmpty())return "";return n;}
@@ -113,7 +113,7 @@ final class LibraryImport {
     }}for(Map.Entry<String,File> e:stages.entrySet()){try{commit(e.getValue(),e.getKey(),keep);imported.put(e.getKey());}catch(Exception ex){warnings.put(e.getKey()+": "+ex.getMessage());}}}finally{for(File stage:stages.values())stage.delete();}
 
    }else{if(!game(name))throw new IOException("Unknown game type; enter the correct filename extension");commit(download,name,keep);imported.put(name);}
-   if(imported.length()==0)throw new IOException("No new supported games found: "+warnings);
+   if(imported.length()==0)throw new IOException("No new supported games found: "+warnings);JSONArray ordered=new JSONArray();for(int i=0;i<imported.length();i++)if(imported.getString(i).toLowerCase(Locale.ROOT).endsWith(".cue"))ordered.put(imported.getString(i));for(int i=0;i<imported.length();i++)if(!imported.getString(i).toLowerCase(Locale.ROOT).endsWith(".cue"))ordered.put(imported.getString(i));imported=ordered;
    if(cover!=null&&!cover.trim().isEmpty()&&keep){try{HttpURLConnection c2=connect(cover);ByteArrayOutputStream data=new ByteArrayOutputStream();try(InputStream in=c2.getInputStream()){copy(in,data,MAX_COVER);}finally{c2.disconnect();}for(int i=0;i<imported.length();i++)saveCover(imported.getString(i),data.toByteArray());}catch(Exception e){warnings.put("Cover: "+e.getMessage());}}
    return new JSONObject().put("games",imported).put("warnings",warnings);
  }

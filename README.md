@@ -8,7 +8,7 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 
 *ZX Spectrum gameplay running on NVIDIA Shield TV (2017), using the ShieldRetro web manager.*
 
-## Current version: 0.2.21
+## Current version: 0.2.22
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -16,8 +16,8 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 - Touch controls, PC keyboard mapping, and browser gamepad support where available.
 - Experimental Remote Play using JPEG frames, up to 10 fps, without remote audio.
 - Persistent volume, JPEG quality and remote input settings.
-- Automatic emulator selection for recognized Spectrum, Amiga, NES and SNES formats.
-- GitHub Actions downloads ARM64 Fuse, PUAE, Nestopia UE and Snes9x cores and packages them in the APK.
+- Automatic emulator selection for recognized Spectrum, Amiga, NES, SNES, Mega Drive, Game Boy and PlayStation formats.
+- GitHub Actions downloads ARM64 Fuse, PUAE, Nestopia UE, Snes9x, Genesis Plus GX, mGBA and PCSX ReARMed cores and packages them in the APK.
 
 The Java and native C++ build succeeded for an earlier prototype. The current version and bundled cores still require build and device validation. This is not yet a ready-to-play distribution.
 
@@ -62,6 +62,9 @@ Published CI APKs now require a permanent signing key. Pull requests build and l
 | Commodore Amiga | PUAE | ADF, ADZ, LHA, HDF, IPF, DMS |
 | Nintendo NES / Famicom | Nestopia UE | NES, FDS, UNF, UNIF |
 | Super Nintendo / Super Famicom | Snes9x | SFC, SMC, FIG, SWC, BS |
+| Sega Mega Drive / Master System / Game Gear | Genesis Plus GX | MD, GEN, SMD, SMS, GG, BIN (detected Sega header) |
+| Game Boy Advance / Game Boy / Color | mGBA | GBA, GB, GBC |
+| Sony PlayStation | PCSX ReARMed | CHD, PBP, ISO, IMG, CUE + BIN |
 
 Recognized extensions determine the suggested emulator, not guaranteed compatibility. Unknown or ambiguous formats require manual selection. Games and proprietary BIOS files, including Amiga Kickstart ROMs, are not included. Import legally obtained files through the web manager (up to 256 MiB per file).
 
@@ -193,3 +196,15 @@ The header now includes four bundled SVG logo images instead of the previous tex
 ## v0.2.21 — Android TV game library
 
 The native APK opens directly into a game library with a responsive, scrollable cover grid, game titles, system labels and filters for Spectrum, Amiga, NES and SNES. Missing covers display colored system placeholders; existing covers from the web manager are loaded asynchronously with a bounded bitmap cache. Use the TV remote D-pad or left analog stick to navigate, and OK or controller A to launch. Back stops emulation and returns to the library with the last selection. The Settings dialog keeps the web-manager address/token, emulator override, external folder, S3 configuration and external-library refresh. Browser pairing requests appear above the library when pending. The local library refreshes automatically while the menu is visible. Physical Shield TV layout and controller focus behavior must be validated on hardware.
+
+## v0.2.22 — Mega Drive, Game Boy Advance and PlayStation
+
+The three new ARM64 cores are packaged by the fetch script, with system filters in the TV and web libraries and bundled SVG system logos in the web header. Sega Master System/Game Gear and Game Boy/Game Boy Color are grouped with their corresponding core's library filter. Automatic mode uses 4:3 for Mega Drive and PS1; handheld systems keep the native framebuffer ratio. Keyboard presets include Z/X/A/S and Q/W for additional buttons. PS1 uses software graphics and digital controller input; analog controls, enhanced hardware rendering, disk swapping and reliable memory-card/save-state persistence are not yet implemented.
+
+PlayStation: prefer CHD or PBP single-file content. For CUE/BIN import all flat track files together (ZIP or multiple assisted uploads), then launch the CUE file; BIN tracks may appear as Other in the library. CUE paths must be local basenames and tracks must exist in the same folder. Ambiguous BIN files are auto-detected as Mega Drive only when a Sega header is present; otherwise select the core explicitly. CUE, CHD, IMG and ISO default to PlayStation, not Sega CD. Use the existing BIOS upload for legally obtained scph5500.bin, scph5501.bin, scph5502.bin; mGBA BIOS is optional. No game or BIOS is bundled.
+
+Game downloads, uploads and total ZIP extraction are now capped at 1 GiB, superseding the prior 256 MiB content limit. Cores that require a full in-memory ROM are still limited to 256 MiB to avoid excessive memory use. The three core download endpoints were checked, but APK and hardware validation remain required.
+
+Core references and licenses: [Genesis Plus GX](https://docs.libretro.com/library/genesis_plus_gx/) (non-commercial core license), [mGBA](https://docs.libretro.com/library/mgba/) (MPLv2.0), [PCSX ReARMed](https://docs.libretro.com/library/pcsx_rearmed/) (GPLv2). Review core redistribution obligations before distributing builds.
+
+Logo sources (Wikimedia Commons, trademarks remain with their owners): [Mega Drive](https://commons.wikimedia.org/wiki/File:MegaDriveJPLogo.svg), [Game Boy Advance](https://commons.wikimedia.org/wiki/File:Game_Boy_Advance_logo.svg), [PlayStation](https://commons.wikimedia.org/wiki/File:PlayStation_logo.svg).

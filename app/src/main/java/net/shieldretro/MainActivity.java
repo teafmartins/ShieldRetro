@@ -11,8 +11,8 @@ public class MainActivity extends Activity {
  final android.util.LruCache<String,android.graphics.Bitmap> coverCache=new android.util.LruCache<String,android.graphics.Bitmap>(8*1024*1024){
   @Override protected int sizeOf(String key,android.graphics.Bitmap image){return image.getByteCount();}
  };
- static final String[] SYSTEMS={"","ZX Spectrum","Commodore Amiga","Nintendo NES","Super Nintendo","Other"};
- static final String[] TAB_LABELS={"ALL","ZX SPECTRUM","AMIGA","NES","SNES","OTHER"};
+ static final String[] SYSTEMS={"","ZX Spectrum","Commodore Amiga","Nintendo NES","Super Nintendo","Sega Mega Drive","Game Boy Advance","PlayStation","Other"};
+ static final String[] TAB_LABELS={"ALL","ZX","AMIGA","NES","SNES","MEGA DRIVE","GBA","PS1","OTHER"};
  int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
  android.graphics.drawable.GradientDrawable bg(int color,int stroke,int thickness,int radius){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));if(thickness>0)d.setStroke(dp(thickness),stroke);return d;}
  android.graphics.drawable.StateListDrawable focusBackground(){android.graphics.drawable.StateListDrawable d=new android.graphics.drawable.StateListDrawable();d.addState(new int[]{android.R.attr.state_focused},bg(0xff304335,GREEN,2,8));d.addState(new int[]{android.R.attr.state_selected},bg(0xff283c32,0xff85b55c,1,8));d.addState(new int[]{},bg(PANEL,0xff34454c,1,8));return d;}
@@ -41,10 +41,10 @@ public class MainActivity extends Activity {
   LinearLayout footer=row();selectionInfo=text("",15,FG);selectionInfo.setSingleLine(true);selectionInfo.setEllipsize(android.text.TextUtils.TruncateAt.END);margin(footer,selectionInfo,0,-2,0,0,10,0,1);managerInfo=text("Web manager",13,MUTED);footer.addView(managerInfo);margin(menu,footer,-1,dp(36),0,6,0,0,0);
   screen=new ImageView(this);screen.setScaleType(ImageView.ScaleType.FIT_CENTER);screen.setBackgroundColor(Color.BLACK);setContentView(menu);applyFilter(false);h.post(refresh);
  }
- String systemFor(String name){String n=name.toLowerCase(Locale.ROOT);if(n.matches(".*\\.(tap|tzx|sna|z80|szx)$"))return SYSTEMS[1];if(n.matches(".*\\.(adf|adz|lha|hdf|ipf|dms)$"))return SYSTEMS[2];if(n.matches(".*\\.(nes|fds|unf|unif)$"))return SYSTEMS[3];if(n.matches(".*\\.(sfc|smc|fig|swc|bs)$"))return SYSTEMS[4];return SYSTEMS[5];}
+ String systemFor(String name){String n=name.toLowerCase(Locale.ROOT);if(n.matches(".*\\.(tap|tzx|sna|z80|szx)$"))return SYSTEMS[1];if(n.matches(".*\\.(adf|adz|lha|hdf|ipf|dms)$"))return SYSTEMS[2];if(n.matches(".*\\.(nes|fds|unf|unif)$"))return SYSTEMS[3];if(n.matches(".*\\.(sfc|smc|fig|swc|bs)$"))return SYSTEMS[4];if(n.matches(".*\\.(md|gen|smd|sms|gg)$"))return SYSTEMS[5];if(n.matches(".*\\.(gba|gb|gbc)$"))return SYSTEMS[6];if(n.matches(".*\\.(chd|pbp|iso|img|cue)$"))return SYSTEMS[7];if(n.endsWith(".bin")&&RetroService.instance!=null&&RetroService.instance.recommended(name).equals("genesis_plus_gx"))return SYSTEMS[5];return SYSTEMS[8];}
  String titleFor(String name){return name.replaceFirst("\\.[^.]+$","").replace('_',' ');}
- String systemMark(String system){if(system.equals(SYSTEMS[1]))return "ZX";if(system.equals(SYSTEMS[2]))return "AMIGA";if(system.equals(SYSTEMS[3]))return "NES";if(system.equals(SYSTEMS[4]))return "SNES";return "RETRO";}
- int systemColor(String system){if(system.equals(SYSTEMS[1]))return 0xff22516b;if(system.equals(SYSTEMS[2]))return 0xff41345f;if(system.equals(SYSTEMS[3]))return 0xff63363d;if(system.equals(SYSTEMS[4]))return 0xff354b68;return 0xff384b48;}
+ String systemMark(String system){if(system.equals(SYSTEMS[1]))return "ZX";if(system.equals(SYSTEMS[2]))return "AMIGA";if(system.equals(SYSTEMS[3]))return "NES";if(system.equals(SYSTEMS[4]))return "SNES";if(system.equals(SYSTEMS[5]))return "MEGA DRIVE";if(system.equals(SYSTEMS[6]))return "GBA";if(system.equals(SYSTEMS[7]))return "PS1";return "RETRO";}
+ int systemColor(String system){if(system.equals(SYSTEMS[1]))return 0xff22516b;if(system.equals(SYSTEMS[2]))return 0xff41345f;if(system.equals(SYSTEMS[3]))return 0xff63363d;if(system.equals(SYSTEMS[4]))return 0xff354b68;if(system.equals(SYSTEMS[5]))return 0xff2b4265;if(system.equals(SYSTEMS[6]))return 0xff493d72;if(system.equals(SYSTEMS[7]))return 0xff5a555e;return 0xff384b48;}
  void applyFilter(boolean focus){
   String previous=selectedGame;visibleGames.clear();for(String name:allGames)if(selectedFilter.isEmpty()||selectedFilter.equals(systemFor(name)))visibleGames.add(name);
   for(int i=0;i<SYSTEMS.length;i++)filterTabs[i].setSelected(SYSTEMS[i].equals(selectedFilter));
