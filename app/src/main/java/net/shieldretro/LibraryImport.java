@@ -20,7 +20,8 @@ final class LibraryImport {
  static final int MAX_SCAN_GAMES=10000,MAX_SCAN_RESULT_BYTES=4*1024*1024;
  final RetroService service; final File temporary;
  LibraryImport(RetroService s){service=s;File cache=s.getCacheDir();File[] stale=cache.listFiles((d,n)->n.startsWith("session-games-"));if(stale!=null)for(File folder:stale){File[] old=folder.listFiles();if(old!=null)for(File f:old)f.delete();folder.delete();}temporary=new File(cache,"session-games-"+UUID.randomUUID());temporary.mkdirs();}
- static boolean game(String n){return n!=null&&n.toLowerCase(Locale.ROOT).matches(".*\\.(tap|tzx|sna|z80|szx|adf|adz|lha|hdf|ipf|dms|nes|fds|unf|unif|sfc|smc|fig|swc|bs|md|gen|smd|bin|sms|gg|gba|gb|gbc|chd|pbp|iso|img|cue)$");}
+ static boolean game(String n){return n!=null&&n.toLowerCase(Locale.ROOT).matches(".*\\.(tap|tzx|sna|z80|szx|adf|adz|lha|hdf|ipf|dms|nes|fds|unf|unif|sfc|smc|fig|swc|bs|md|gen|smd|bin|sms|gg|gba|gb|gbc|chd|pbp|iso|img|cue|dosz|exe|com|bat|ima|vhd)$");}
+ static boolean dos(String n){return n!=null&&n.toLowerCase(Locale.ROOT).matches(".*\\.(dosz|exe|com|bat|ima|vhd)$");}
  static boolean archive(String n){return n!=null&&n.toLowerCase(Locale.ROOT).endsWith(".zip");}
  static boolean image(String n){return n!=null&&n.toLowerCase(Locale.ROOT).matches(".*\\.(jpg|jpeg|png|webp)$");}
  static String basename(String n){n=n.replace('\\','/');n=n.substring(n.lastIndexOf('/')+1).replaceAll("[\\p{Cntrl}]","_").trim();if(n.length()>180||n.equals(".")||n.equals("..")||n.isEmpty())return "";return n;}
@@ -130,16 +131,23 @@ final class LibraryImport {
    return importFile(download,name,cover,keep);
   }finally{download.delete();}
  }
+ // DOS games need their directory structure, executable and data intact.
+ static boolean dosArchive(File file,String name)throws IOException{
+  boolean forced=name!=null&&name.toLowerCase(Locale.ROOT).endsWith(".dosz"),executable=false,unsafe=false;long expanded=0;int count=0;
+  try(ZipFile z=new ZipFile(file)){Enumeration<? extends ZipEntry> it=z.entries();while(it.hasMoreElements()){ZipEntry e=it.nextElement();if(++count>10000)throw new IOException("Archive has too many entries");String path=e.getName().replace('\\','/'),lower=path.toLowerCase(Locale.ROOT);if(path.startsWith("/")||path.indexOf(':')>=0||Arrays.asList(path.split("/")).contains(".."))unsafe=true;if(e.isDirectory())continue;long size=e.getSize();if(size<0||size>MAX_GAME-expanded)throw new IOException("ZIP expanded size exceeds 1 GiB");expanded+=size;if(lower.matches(".*\\.(exe|com|bat)$"))executable=true;}}
+  if((forced||executable)&&unsafe)throw new IOException("Unsafe DOS archive path");return forced||executable;
+ }
  synchronized JSONObject importFile(File download,String name,String cover,boolean keep)throws Exception{
   File dir=keep?service.games:temporary;JSONArray imported=new JSONArray(),warnings=new JSONArray();
-   if(zip(download)){
+   boolean zipped=zip(download);if(zipped&&dosArchive(download,name)){String base=basename(name);if(base.isEmpty())throw new IOException("Enter a DOS archive filename");String saved=base.toLowerCase(Locale.ROOT).endsWith(".dosz")?base:base.replaceFirst("(?i)\\.zip$","")+".dosz";commit(download,saved,keep);imported.put(saved);}
+   else if(zipped){
     Map<String,File> stages=new LinkedHashMap<>();
     try{try(ZipFile z=new ZipFile(download)){Enumeration<? extends ZipEntry> it=z.entries();long expanded=0;int count=0;Set<String> names=new HashSet<>();while(it.hasMoreElements()){
      ZipEntry e=it.nextElement();if(++count>1000)throw new IOException("Archive has too many entries");String leaf=basename(e.getName());if(e.isDirectory()||!game(leaf))continue;if(!names.add(leaf.toLowerCase(Locale.ROOT))){warnings.put("Duplicate archive entry ignored: "+leaf);continue;}
      if(e.getSize()<0||e.getSize()>MAX_GAME-expanded)throw new IOException("ZIP expanded size exceeds limit");File stage=File.createTempFile("extract-",".part",dir);stages.put(leaf,stage);try(InputStream in=z.getInputStream(e);OutputStream out=new FileOutputStream(stage)){long size=copy(in,out,MAX_GAME-expanded);if(size==0)throw new IOException("Empty entry");expanded+=size;}
     }}for(Map.Entry<String,File> e:stages.entrySet()){try{commit(e.getValue(),e.getKey(),keep);imported.put(e.getKey());}catch(Exception ex){warnings.put(e.getKey()+": "+ex.getMessage());}}}finally{for(File stage:stages.values())stage.delete();}
 
-   }else{if(!game(name))throw new IOException("Unknown game type; enter the correct filename extension");commit(download,name,keep);imported.put(name);}
+   }else{if(name!=null&&name.toLowerCase(Locale.ROOT).endsWith(".dosz"))throw new IOException("DOSZ must be a ZIP archive");if(!game(name))throw new IOException("Unknown game type; enter the correct filename extension");commit(download,name,keep);imported.put(name);}
    if(imported.length()==0)throw new IOException("No new supported games found: "+warnings);JSONArray ordered=new JSONArray();for(int i=0;i<imported.length();i++)if(imported.getString(i).toLowerCase(Locale.ROOT).endsWith(".cue"))ordered.put(imported.getString(i));for(int i=0;i<imported.length();i++)if(!imported.getString(i).toLowerCase(Locale.ROOT).endsWith(".cue"))ordered.put(imported.getString(i));imported=ordered;
    if(cover!=null&&!cover.trim().isEmpty()&&keep){try{HttpURLConnection c2=connect(cover);ByteArrayOutputStream data=new ByteArrayOutputStream();try(InputStream in=c2.getInputStream()){copy(in,data,MAX_COVER);}finally{c2.disconnect();}for(int i=0;i<imported.length();i++)saveCover(imported.getString(i),data.toByteArray());}catch(Exception e){warnings.put("Cover: "+e.getMessage());}}
    return new JSONObject().put("games",imported).put("warnings",warnings);

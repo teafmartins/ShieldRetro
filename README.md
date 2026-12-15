@@ -8,7 +8,7 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 
 *ZX Spectrum gameplay running on NVIDIA Shield TV (2017), using the ShieldRetro web manager.*
 
-## Current version: 0.2.25
+## Current version: 0.2.26
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -231,3 +231,13 @@ Logo sources (Wikimedia Commons, trademarks remain with their owners): [Mega Dri
 The URL scanner now identifies up to 10,000 unique direct game/archive links per source page, replacing the former 200-link cap. It accepts HTML up to 8 MiB and retains up to 4 MiB of game link metadata for memory safety; the manager explicitly reports if the result list is truncated. The count excludes duplicate URLs. Source-site pagination and client-side JavaScript downloads are not automatically crawled or bypassed; scan individual pages as necessary.
 
 The manager paginates results (50/100/200 per page), filters across the entire result set, supports selecting the current page or all matching results, and retains selections across pages and filters. Downloads stay sequential. **Stop after current file** lets the user pause a large batch without discarding completed imports or the outstanding selection. Only import content you have permission to use.
+
+
+## v0.2.26 — IBM PC / MS-DOS (DOSBox Pure)
+
+- Bundles the ARM64 DOSBox Pure Libretro core. IBM PC / MS-DOS is a TV and web library category, with a matching logo, cover placeholder, URL discovery and storage sync.
+- Upload a ZIP containing DOS executables (.exe, .com or .bat); it is preserved as a single .dosz archive, including its original directory structure and data. For DOS archives that only contain disk images or have no executable, rename the ZIP to .dosz before upload. The original console ZIP extraction remains for other archives. The DOS archive import validates path traversal and declared expanded size (1 GiB). Direct .exe/.com/.bat, .ima and .vhd files are also recognized. Standalone executables often need their accompanying files; prefer DOSZ. ISO/IMG/CHD/CUE remain PS1 by default: explicitly select DOSBox Pure for PC disc images, or package them inside DOSZ.
+- Game configuration → PC CPU and RAM → Apply PC profile → Save and play. Select Auto/386/486/Pentium and RAM (4–64 MB). The 486 option selects the instruction-set mode, not a real cycle-accurate 486 clock. Default core settings remain automatic unless a profile is selected. Further exposed DOSBox Pure options include CPU speed, sound and graphics, depending on the core build.
+- Physical keyboard defaults to original computer keyboard in the web manager. Relative mouse deltas and three buttons are supported through the DOS trackpad (Player 1) and experimental locally connected mouse input on the Shield. Controller remapping remains supported; no dedicated gamepad-to-mouse mode is added.
+- DOSBox Pure provides its own DOS environment. Windows 3.x/95 and installed OS disk images are experimental and require legally supplied OS media, additional setup, and testing. Neither games nor operating systems are bundled. DOSBox Pure save overlays are not included in the portable library backup yet.
+- Reference: [DOSBox Pure](https://docs.libretro.com/library/dosbox_pure/), [source and license](https://github.com/schellingb/dosbox-pure). Android device and compatibility checks are still required.
