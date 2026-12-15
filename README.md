@@ -8,7 +8,7 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 
 *ZX Spectrum gameplay running on NVIDIA Shield TV (2017), using the ShieldRetro web manager.*
 
-## Current version: 0.2.19
+## Current version: 0.2.20
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -180,3 +180,12 @@ The Import from URL panel offers Automatic Import and Browser-assisted Import. I
 ## v0.2.19 — SNES, system navigation and instant upload
 
 Snes9x is fetched and packaged alongside the existing cores. SNES files are recognized by automatic core selection, ZIP extraction, URL scanning, storage sync, browser-assisted uploads and library filters. Automatic display mode uses 4:3 for NES and SNES. SNES keyboard defaults retain the arrows, Space/Ctrl and Start/Select mappings, with Z=B, X=A, A=Y, S=X, Q=L and W=R. The top bar displays locally styled system wordmarks (not official logo image files); click one to filter the library. Selecting a game, BIOS or Kickstart file now starts upload immediately. In browser-assisted mode, choosing or dropping files starts import automatically; select a cover first if importing one file. Failed assisted imports can still be retried. Automatic URL imports still require selection and confirmation. Core download, Android build and hardware validation remain required.
+
+## v0.2.20 — System logo images
+
+The header now includes four bundled SVG logo images instead of the previous text labels. They work offline and remain clickable library filters. The artwork is sourced from Wikimedia Commons, whose file pages identify these vector renditions as public-domain text logos; relevant trademarks remain the property of their respective owners. ShieldRetro is not affiliated with or endorsed by those companies.
+
+- ZX Spectrum: https://commons.wikimedia.org/wiki/File:Sinclair_ZX_Spectrum-01.svg (Sinclair Research; vectorization by Dan Patrick)
+- Amiga: https://commons.wikimedia.org/wiki/File:Commodore_Amiga_logo-12.svg (Commodore International; vectorization by Dan Patrick)
+- NES: https://commons.wikimedia.org/wiki/File:NES_logo.svg (Nintendo; Commons vector rendition)
+- SNES: https://commons.wikimedia.org/wiki/File:Super_Nintendo_Entertainment_System_logo.svg (Nintendo; vector recreation by Apollolux)
