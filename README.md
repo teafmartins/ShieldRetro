@@ -8,7 +8,7 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 
 *ZX Spectrum gameplay running on NVIDIA Shield TV (2017), using the ShieldRetro web manager.*
 
-## Current version: 0.2.26
+## Current version: 0.2.27
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -241,3 +241,10 @@ The manager paginates results (50/100/200 per page), filters across the entire r
 - Physical keyboard defaults to original computer keyboard in the web manager. Relative mouse deltas and three buttons are supported through the DOS trackpad (Player 1) and experimental locally connected mouse input on the Shield. Controller remapping remains supported; no dedicated gamepad-to-mouse mode is added.
 - DOSBox Pure provides its own DOS environment. Windows 3.x/95 and installed OS disk images are experimental and require legally supplied OS media, additional setup, and testing. Neither games nor operating systems are bundled. DOSBox Pure save overlays are not included in the portable library backup yet.
 - Reference: [DOSBox Pure](https://docs.libretro.com/library/dosbox_pure/), [source and license](https://github.com/schellingb/dosbox-pure). Android device and compatibility checks are still required.
+
+
+## v0.2.27 — Focused web gameplay and navigation
+
+- Browse game library, Import from URL, game configuration and controller mapping now switch between exclusive workspace panels. Closing URL import returns to the library without discarding search results and selections. In-progress imports may finish in the background without reopening the import panel or launching a game after the user navigates away.
+- Play opens a focused workspace with the game title at the top, hides the library storage panel and system filter logos, and collapses the sidebar by default. Back to library does not stop the emulator; Stop does. Game options reopens the existing management sidebar when needed.
+- Virtual controller, keyboard and DOS mouse controls are beside the gameplay on desktop, with automatic stacking for narrow/mobile screens. Fullscreen remains available.
