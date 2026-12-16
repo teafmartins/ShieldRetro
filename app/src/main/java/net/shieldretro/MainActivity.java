@@ -24,7 +24,7 @@ public class MainActivity extends Activity {
   super.onCreate(b);phoneTouch=getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN)&&(getResources().getConfiguration().uiMode&android.content.res.Configuration.UI_MODE_TYPE_MASK)!=android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;startForegroundService(new Intent(this,RetroService.class));
   android.content.SharedPreferences prefs=getSharedPreferences("tv_ui",0);selectedFilter=prefs.getString("filter","");selectedGame=prefs.getString("game","");selectedCore=prefs.getString("core","");
   menu=new LinearLayout(this);menu.setOrientation(LinearLayout.VERTICAL);menu.setPadding(dp(30),dp(20),dp(30),dp(14));menu.setBackgroundColor(BG);
-  LinearLayout header=row();TextView title=text(phoneTouch?"SHIELD RETRO 0.2.30":"SHIELD RETRO",phoneTouch?17:27,GREEN);title.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);margin(header,title,0,-2,0,0,10,0,1);
+  LinearLayout header=row();TextView title=text(phoneTouch?"SHIELD RETRO 0.2.31":"SHIELD RETRO",phoneTouch?17:27,GREEN);title.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);margin(header,title,0,-2,0,0,10,0,1);
   status=text("Ready",15,FG);status.setSingleLine(true);status.setEllipsize(android.text.TextUtils.TruncateAt.END);margin(header,status,0,-2,0,0,12,0,1);
   settingsButton=button("Settings");settingsButton.setOnClickListener(v->openSettings());margin(header,settingsButton,-2,dp(42),0,0,0,0,0);menu.addView(header);
   pairBar=row();pairBar.setBackground(bg(0xff283c32,GREEN,1,8));pairBar.setPadding(dp(10),dp(6),dp(10),dp(6));pairInfo=text("",15,GREEN);margin(pairBar,pairInfo,0,-2,0,0,8,0,1);
@@ -88,13 +88,14 @@ public class MainActivity extends Activity {
   if(nativeControls!=null)nativeControls.clear();
   if(screen.getParent() instanceof ViewGroup)((ViewGroup)screen.getParent()).removeView(screen);
   boolean landscape=getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
-  nativeControls=new NativeTouchControls(this,s.activeCore,landscape);
+  nativeControls=new NativeTouchControls(this,s.activeCore,landscape,NativeControlMapping.wheelEnabled(this,s,s.activeGame));
   FrameLayout root=new FrameLayout(this);root.setBackgroundColor(Color.BLACK);root.setKeepScreenOn(true);
   LinearLayout column=new LinearLayout(this);column.setOrientation(LinearLayout.VERTICAL);column.setMotionEventSplittingEnabled(true);
   LinearLayout toolbar=row();toolbar.setPadding(dp(5),dp(3),dp(5),dp(3));toolbar.setBackgroundColor(BG);
   nativeGameTitle=text(titleFor(s.activeGame),14,FG);nativeGameTitle.setSingleLine(true);nativeGameTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);margin(toolbar,nativeGameTitle,0,-2,2,0,3,0,1);
   nativePadButton=button("Gamepad");nativePadButton.setTextSize(12);nativePadButton.setPadding(dp(6),0,dp(6),0);nativePadButton.setOnClickListener(v->{nativeControls.toggleGamepad();updateNativeButtons();});margin(toolbar,nativePadButton,-2,dp(38),2,0,2,0,0);
   nativeKeyboardButton=button("Keyboard");nativeKeyboardButton.setTextSize(12);nativeKeyboardButton.setPadding(dp(6),0,dp(6),0);nativeKeyboardButton.setOnClickListener(v->{nativeControls.toggleKeyboard();updateNativeButtons();});margin(toolbar,nativeKeyboardButton,-2,dp(38),2,0,2,0,0);
+  Button map=button("Map");map.setTextSize(12);map.setPadding(dp(6),0,dp(6),0);map.setOnClickListener(v->{if(nativeControls!=null)NativeControlMapping.show(this,s,s.activeGame,nativeControls);});margin(toolbar,map,-2,dp(38),2,0,2,0,0);
   Button stop=button("Stop");stop.setTextSize(12);stop.setPadding(dp(6),0,dp(6),0);stop.setOnClickListener(v->{nativeControls.clear();s.stopGame();});margin(toolbar,stop,-2,dp(38),2,0,0,0,0);
   column.addView(toolbar,new LinearLayout.LayoutParams(-1,-2));column.addView(screen,new LinearLayout.LayoutParams(-1,0,1));root.addView(column,new FrameLayout.LayoutParams(-1,-1));
   if(landscape){FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);root.addView(nativeControls,lp);root.setMotionEventSplittingEnabled(true);}else column.addView(nativeControls,new LinearLayout.LayoutParams(-1,-2));

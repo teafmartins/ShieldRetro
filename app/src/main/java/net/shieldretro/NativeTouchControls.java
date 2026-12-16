@@ -10,6 +10,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.FrameLayout;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -23,9 +24,13 @@ final class NativeTouchControls extends LinearLayout {
     private final Set<Integer> lockedKeys=new HashSet<>();
     final LinearLayout gamepad,keyboard;
     private final boolean landscape;
-    NativeTouchControls(Context context,String core,boolean landscape) {
+    private DirectionalWheel wheel;
+    private LinearLayout directionButtons;
+    private int wheelMask;
+    private boolean wheelStyle;
+    NativeTouchControls(Context context,String core,boolean landscape,boolean wheelStyle) {
         super(context);
-        this.landscape=landscape;
+        this.landscape=landscape;this.wheelStyle=wheelStyle;
         setOrientation(VERTICAL);
         setMotionEventSplittingEnabled(true);
         setPadding(dp(6),dp(3),dp(6),dp(3));
@@ -84,7 +89,13 @@ final class NativeTouchControls extends LinearLayout {
         a=row();padCell(a,null,0,height);padCell(a,four?(ps?"△":md?"Y":"X"):null,9,height);padCell(a,null,0,height);face.addView(a);
         a=row();padCell(a,four?(ps?"□":md?"A":"Y"):null,1,height);padCell(a,null,0,height);padCell(a,simple?"Fire 2":ps?"○":md?"C":"A",8,height);face.addView(a);
         a=row();padCell(a,null,0,height);padCell(a,simple?"Fire":ps?"×":"B",0,height);padCell(a,null,0,height);face.addView(a);
-        groups.addView(directions,new LayoutParams(0,-2,3));groups.addView(middle,new LayoutParams(0,-2,1.3f));groups.addView(face,new LayoutParams(0,-2,3));
+        directionButtons=directions;
+        FrameLayout directionArea=new FrameLayout(getContext());directionArea.setMotionEventSplittingEnabled(true);
+        directionArea.addView(directions,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
+        wheel=new DirectionalWheel(getContext(),mask->{wheelMask=mask;send();});
+        directionArea.addView(wheel,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
+        directions.setVisibility(wheelStyle?GONE:VISIBLE);wheel.setVisibility(wheelStyle?VISIBLE:GONE);
+        groups.addView(directionArea,new LayoutParams(0,dp(3*(height+4)),3));groups.addView(middle,new LayoutParams(0,-2,1.3f));groups.addView(face,new LayoutParams(0,-2,3));
         outer.addView(groups,new LayoutParams(-1,-2));return outer;
     }
     private LinearLayout buildKeyboard(){
@@ -97,8 +108,9 @@ final class NativeTouchControls extends LinearLayout {
         if(label.matches("F([1-9]|1[0-2])"))return 281+Integer.parseInt(label.substring(1));
         switch(label){case "Esc":return 27;case "Del":return 8;case "Enter":return 13;case "Shift":return 304;case "Ctrl":return 306;case "Alt":return 308;case "Space":return 32;case "←":return 276;case "↑":return 273;case "↓":return 274;case "→":return 275;default:return Character.toLowerCase(label.charAt(0));}
     }
-    void send(){int mask=0;for(int b:heldPad.values())mask|=1<<b;boolean[] keys=new boolean[512];for(int c:heldKeys.values())keys[c]=true;for(int c:lockedKeys)keys[c]=true;RetroService s=RetroService.instance;if(s!=null)s.nativeTouch(mask,keys);}
-    void clear(){for(View v:heldPad.keySet())v.setPressed(false);for(View v:heldKeys.keySet())v.setPressed(false);heldPad.clear();heldKeys.clear();lockedKeys.clear();for(View v:modifierViews.keySet()){v.setSelected(false);v.setPressed(false);}RetroService s=RetroService.instance;if(s!=null)s.clearNativeTouch();}
+    void send(){int mask=wheelMask;for(int b:heldPad.values())mask|=1<<b;boolean[] keys=new boolean[512];for(int c:heldKeys.values())keys[c]=true;for(int c:lockedKeys)keys[c]=true;RetroService s=RetroService.instance;if(s!=null)s.nativeTouch(mask,keys);}
+    void clear(){wheelMask=0;if(wheel!=null)wheel.reset(false);for(View v:heldPad.keySet())v.setPressed(false);for(View v:heldKeys.keySet())v.setPressed(false);heldPad.clear();heldKeys.clear();lockedKeys.clear();for(View v:modifierViews.keySet()){v.setSelected(false);v.setPressed(false);}RetroService s=RetroService.instance;if(s!=null)s.clearNativeTouch();}
+    void setWheelStyle(boolean useWheel){clear();wheelStyle=useWheel;directionButtons.setVisibility(useWheel?GONE:VISIBLE);wheel.setVisibility(useWheel?VISIBLE:GONE);}
     void toggleGamepad(){clear();gamepad.setVisibility(gamepad.getVisibility()==VISIBLE?GONE:VISIBLE);if(landscape&&gamepad.getVisibility()==VISIBLE)keyboard.setVisibility(GONE);}
     void toggleKeyboard(){clear();keyboard.setVisibility(keyboard.getVisibility()==VISIBLE?GONE:VISIBLE);if(landscape&&keyboard.getVisibility()==VISIBLE)gamepad.setVisibility(GONE);}
     @Override protected void onDetachedFromWindow(){clear();super.onDetachedFromWindow();}
