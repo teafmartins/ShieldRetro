@@ -8,7 +8,7 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 
 *ZX Spectrum gameplay running on NVIDIA Shield TV (2017), using the ShieldRetro web manager.*
 
-## Current version: 0.2.28
+## Current version: 0.2.29
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -255,3 +255,8 @@ The manager paginates results (50/100/200 per page), filters across the entire r
 - Control settings include button size, landscape overlay opacity and optional vibration. Settings remain in the browser. Full screen includes the controls.
 - On another paired phone, select **Join running game**, choose a player, and use **Controller only** to avoid streaming video while playing on the TV. No game restart is needed. Use separate player numbers for multiplayer games that support them.
 - Virtual keyboard sends original emulated keys; tap modifiers to lock/unlock. Browser audio streaming remains unavailable.
+
+## v0.2.29 — Gamepad shortcut on mobile
+
+- A dedicated **Gamepad** button next to the game title stays accessible on small screens. Tap it to show the touch controller and bring it into view; tap again when the controller is visible to hide it.
+- The mobile game screen displays the manager version next to the title. Portrait gameplay uses a more compact preview when the gamepad is active.
