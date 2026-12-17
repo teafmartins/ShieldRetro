@@ -8,7 +8,7 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 
 *ZX Spectrum gameplay running on NVIDIA Shield TV (2017), using the ShieldRetro web manager.*
 
-## Current version: 0.2.31
+## Current version: 0.2.32
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -276,3 +276,9 @@ On a touchscreen phone or tablet, the APK itself now shows a native Gamepad tool
 - In the Android phone/tablet APK, a circular digital joystick is now the default. Drag in any direction, including diagonals, and release to return to neutral. It works simultaneously with the fire buttons.
 - Use **Map** during the game to select the circular joystick or D-pad and assign each direction/button to a joystick action, keyboard key, both, or neither. Presets: Default joystick, QAOP + Space, Cursor keys + Space and Sinclair 67890. Save applies immediately.
 - Direction style is stored per game on this device. The mapping is the same existing Player 1 profile shared by native, physical and browser controllers.
+
+## v0.2.32 — Android icon, mobile lifecycle and landscape layout
+
+- New adaptive launcher icon with an original shield/gamepad design.
+- Locally launched phone games pause emulation and audio when the app is backgrounded, resume on return, and stop when the app is closed or removed from Recents. Android TV and web-launched game hosting behavior is unchanged.
+- In landscape, controls occupy dedicated side panels: directional control and Select on the left, action buttons and Start on the right, and compact shoulder buttons above. The preview stays in its own center area with its original aspect ratio. Hiding the gamepad expands the image; the keyboard sits below it instead of covering it.

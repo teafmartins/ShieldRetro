@@ -27,17 +27,19 @@ final class NativeTouchControls extends LinearLayout {
     private DirectionalWheel wheel;
     private LinearLayout directionButtons;
     private int wheelMask;
-    private boolean wheelStyle;
+    private boolean wheelStyle,gamepadShown=true;
+    private LinearLayout leftPanel,rightPanel;
+    private FrameLayout landscapeScreen;
     NativeTouchControls(Context context,String core,boolean landscape,boolean wheelStyle) {
         super(context);
         this.landscape=landscape;this.wheelStyle=wheelStyle;
         setOrientation(VERTICAL);
         setMotionEventSplittingEnabled(true);
         setPadding(dp(6),dp(3),dp(6),dp(3));
-        setBackgroundColor(landscape?0x00000000:0xff152327);
+        setBackgroundColor(landscape?0xff080c0e:0xff152327);
         gamepad=buildGamepad(core);
         keyboard=buildKeyboard();
-        addView(gamepad,new LayoutParams(-1,-2));
+        addView(gamepad,landscape?new LayoutParams(-1,0,1):new LayoutParams(-1,-2));
         addView(keyboard,new LayoutParams(-1,-2));
         keyboard.setVisibility(GONE);
     }
@@ -50,7 +52,7 @@ final class NativeTouchControls extends LinearLayout {
         StateListDrawable states=new StateListDrawable();
         states.addState(new int[]{android.R.attr.state_pressed},background(GREEN,GREEN));
         states.addState(new int[]{android.R.attr.state_selected},background(0xff557b42,GREEN));
-        states.addState(new int[]{},background(landscape?0xbc30464b:0xff30464b,0xff78918f));
+        states.addState(new int[]{},background(0xff30464b,0xff78918f));
         b.setBackground(states);
         if(modifier)modifierViews.put(b,code);
         boolean[] touchClick={false};
@@ -75,11 +77,11 @@ final class NativeTouchControls extends LinearLayout {
     private void padCell(LinearLayout row,String label,int bit,int height){cell(row,label==null?gap():key(label,bit,true,false,14),height,1);}
     private LinearLayout buildGamepad(String core){
         boolean simple=core.contains("fuse")||core.contains("puae"),nes=core.contains("nestopia"),gba=core.contains("mgba"),ps=core.contains("pcsx")||core.contains("swanstation"),md=core.contains("genesis");
-        int height=landscape?36:43;
+        int height=landscape?Math.max(28,Math.min(44,(getResources().getConfiguration().screenHeightDp-110)/4)):43;
         LinearLayout outer=column(),shoulders=row();
         if(ps){padCell(shoulders,"L2",12,29);padCell(shoulders,"L1",10,29);padCell(shoulders,"R1",11,29);padCell(shoulders,"R2",13,29);}
         else if(!simple&&!nes){padCell(shoulders,md?"X":"L",10,29);padCell(shoulders,md?"Z":"R",11,29);}
-        if(shoulders.getChildCount()>0)outer.addView(shoulders,new LayoutParams(-1,-2));
+        if(!landscape&&shoulders.getChildCount()>0)outer.addView(shoulders,new LayoutParams(-1,-2));
         LinearLayout groups=row(),directions=column(),middle=column(),face=column();
         LinearLayout a=row();padCell(a,null,0,height);padCell(a,"▲",4,height);padCell(a,null,0,height);directions.addView(a);
         a=row();padCell(a,"◀",6,height);padCell(a,null,0,height);padCell(a,"▶",7,height);directions.addView(a);
@@ -95,6 +97,25 @@ final class NativeTouchControls extends LinearLayout {
         wheel=new DirectionalWheel(getContext(),mask->{wheelMask=mask;send();});
         directionArea.addView(wheel,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
         directions.setVisibility(wheelStyle?GONE:VISIBLE);wheel.setVisibility(wheelStyle?VISIBLE:GONE);
+        if(landscape){
+            LinearLayout body=row();body.setGravity(Gravity.CENTER_VERTICAL);
+            leftPanel=column();rightPanel=column();
+            leftPanel.setGravity(Gravity.CENTER_VERTICAL);rightPanel.setGravity(Gravity.CENTER_VERTICAL);
+            leftPanel.setPadding(dp(3),0,dp(3),0);rightPanel.setPadding(dp(3),0,dp(3),0);
+            if(!simple&&!nes){
+                LinearLayout l=row(),r=row();
+                if(ps){padCell(l,"L2",12,29);padCell(l,"L1",10,29);padCell(r,"R1",11,29);padCell(r,"R2",13,29);}
+                else{padCell(l,md?"X":"L",10,29);padCell(r,md?"Z":"R",11,29);}
+                leftPanel.addView(l,new LayoutParams(-1,-2));rightPanel.addView(r,new LayoutParams(-1,-2));
+            }
+            leftPanel.addView(directionArea,new LayoutParams(-1,dp(3*(height+4))));
+            rightPanel.addView(face,new LayoutParams(-1,-2));
+            Button select=key(md?"Mode":"Select",2,true,false,12),start=key("Start",3,true,false,12);
+            leftPanel.addView(select,new LayoutParams(-1,dp(30)));rightPanel.addView(start,new LayoutParams(-1,dp(30)));
+            landscapeScreen=new FrameLayout(getContext());landscapeScreen.setBackgroundColor(Color.BLACK);
+            body.addView(leftPanel,new LayoutParams(0,-1,1));body.addView(landscapeScreen,new LayoutParams(0,-1,2.7f));body.addView(rightPanel,new LayoutParams(0,-1,1));
+            return body;
+        }
         groups.addView(directionArea,new LayoutParams(0,dp(3*(height+4)),3));groups.addView(middle,new LayoutParams(0,-2,1.3f));groups.addView(face,new LayoutParams(0,-2,3));
         outer.addView(groups,new LayoutParams(-1,-2));return outer;
     }
@@ -111,7 +132,11 @@ final class NativeTouchControls extends LinearLayout {
     void send(){int mask=wheelMask;for(int b:heldPad.values())mask|=1<<b;boolean[] keys=new boolean[512];for(int c:heldKeys.values())keys[c]=true;for(int c:lockedKeys)keys[c]=true;RetroService s=RetroService.instance;if(s!=null)s.nativeTouch(mask,keys);}
     void clear(){wheelMask=0;if(wheel!=null)wheel.reset(false);for(View v:heldPad.keySet())v.setPressed(false);for(View v:heldKeys.keySet())v.setPressed(false);heldPad.clear();heldKeys.clear();lockedKeys.clear();for(View v:modifierViews.keySet()){v.setSelected(false);v.setPressed(false);}RetroService s=RetroService.instance;if(s!=null)s.clearNativeTouch();}
     void setWheelStyle(boolean useWheel){clear();wheelStyle=useWheel;directionButtons.setVisibility(useWheel?GONE:VISIBLE);wheel.setVisibility(useWheel?VISIBLE:GONE);}
-    void toggleGamepad(){clear();gamepad.setVisibility(gamepad.getVisibility()==VISIBLE?GONE:VISIBLE);if(landscape&&gamepad.getVisibility()==VISIBLE)keyboard.setVisibility(GONE);}
-    void toggleKeyboard(){clear();keyboard.setVisibility(keyboard.getVisibility()==VISIBLE?GONE:VISIBLE);if(landscape&&keyboard.getVisibility()==VISIBLE)gamepad.setVisibility(GONE);}
+    void attachLandscapeScreen(View screen){if(landscapeScreen==null)throw new IllegalStateException("Portrait controls");landscapeScreen.addView(screen,new FrameLayout.LayoutParams(-1,-1));}
+    boolean isGamepadShown(){return gamepadShown;}
+    boolean isKeyboardShown(){return keyboard.getVisibility()==VISIBLE;}
+    private void showGamepad(boolean show){gamepadShown=show;if(landscape){leftPanel.setVisibility(show?VISIBLE:GONE);rightPanel.setVisibility(show?VISIBLE:GONE);}else gamepad.setVisibility(show?VISIBLE:GONE);}
+    void toggleGamepad(){clear();showGamepad(!gamepadShown);if(landscape&&gamepadShown)keyboard.setVisibility(GONE);}
+    void toggleKeyboard(){clear();keyboard.setVisibility(isKeyboardShown()?GONE:VISIBLE);if(landscape&&isKeyboardShown())showGamepad(false);}
     @Override protected void onDetachedFromWindow(){clear();super.onDetachedFromWindow();}
 }
