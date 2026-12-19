@@ -37,7 +37,7 @@ public class MainActivity extends Activity {
    LinearLayout imports=row();
    Button local=button("Import files"),url=button("Import URL"),sources=button("Free games");
    local.setOnClickListener(v->nativeImport.chooseFiles());url.setOnClickListener(v->nativeImport.urlDialog(""));sources.setOnClickListener(v->nativeImport.sources());
-   for(Button b:new Button[]{local,url,sources}){b.setTextSize(13);b.setPadding(dp(4),0,dp(4),0);margin(imports,b,0,dp(48),0,0,b==sources?0:6,0,1);}
+   for(Button importButton:new Button[]{local,url,sources}){importButton.setTextSize(13);importButton.setPadding(dp(4),0,dp(4),0);margin(imports,importButton,0,dp(48),0,0,importButton==sources?0:6,0,1);}
    margin(menu,imports,-1,-2,0,0,0,10,0);
   }
   LinearLayout section=row();TextView libraryTitle=text("Game library",20,FG);libraryTitle.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);margin(section,libraryTitle,0,-2,0,0,0,0,1);libraryCount=text("0 games",14,MUTED);section.addView(libraryCount);margin(menu,section,-1,-2,0,0,0,8,0);
