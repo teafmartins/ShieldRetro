@@ -16,7 +16,11 @@ final class S3Library {
  final String endpoint,bucket,region,access,secret,prefix;
  S3Library(String endpoint,String bucket,String region,String access,String secret,String prefix)throws Exception{
   URL url=LibraryImport.checked(endpoint);if(!url.getProtocol().equals("https")||url.getQuery()!=null||url.getRef()!=null||!(url.getPath().isEmpty()||url.getPath().equals("/")))throw new IOException("S3 endpoint must be HTTPS with no path");
-  if(!bucket.matches("[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]")||!region.matches("[a-z0-9-]{1,64}")||access.isEmpty()||secret.isEmpty())throw new IOException("Invalid bucket, region or credentials");
+  // Preserve case for S3-compatible providers that accept uppercase bucket names.
+  if(!bucket.matches("[A-Za-z0-9][A-Za-z0-9.-]{1,61}[A-Za-z0-9]"))throw new IOException("Invalid bucket name: use 3-63 letters, digits, dots or hyphens, starting and ending with a letter or digit");
+  if(!region.matches("[a-z0-9-]{1,64}"))throw new IOException("Invalid S3 region: use lowercase letters, digits and hyphens");
+  if(access.isEmpty())throw new IOException("S3 access key is required");
+  if(secret.isEmpty())throw new IOException("S3 secret key is required");
   this.endpoint=url.getProtocol()+"://"+url.getAuthority();this.bucket=bucket;this.region=region;this.access=access;this.secret=secret;this.prefix=prefix.replaceAll("^/+|/+$","");if(this.prefix.contains(".."))throw new IOException("Invalid prefix");
  }
  static String enc(String s){StringBuilder b=new StringBuilder();for(byte v:s.getBytes(StandardCharsets.UTF_8)){int n=v&255;if(n>='a'&&n<='z'||n>='A'&&n<='Z'||n>='0'&&n<='9'||n=='-'||n=='_'||n=='.'||n=='~')b.append((char)n);else b.append(String.format(Locale.ROOT,"%%%02X",n));}return b.toString();}
