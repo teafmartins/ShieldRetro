@@ -75,7 +75,7 @@ final class LibraryImport {
  static java.security.Key key()throws Exception{java.security.KeyStore store=java.security.KeyStore.getInstance("AndroidKeyStore");store.load(null);String alias="ShieldRetroS3";if(!store.containsAlias(alias)){javax.crypto.KeyGenerator gen=javax.crypto.KeyGenerator.getInstance("AES","AndroidKeyStore");gen.init(new android.security.keystore.KeyGenParameterSpec.Builder(alias,android.security.keystore.KeyProperties.PURPOSE_ENCRYPT|android.security.keystore.KeyProperties.PURPOSE_DECRYPT).setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE).build());gen.generateKey();}return store.getKey(alias,null);}
  static String encrypt(String value)throws Exception{javax.crypto.Cipher c=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");c.init(javax.crypto.Cipher.ENCRYPT_MODE,key());return android.util.Base64.encodeToString(c.getIV(),android.util.Base64.NO_WRAP)+":"+android.util.Base64.encodeToString(c.doFinal(value.getBytes(StandardCharsets.UTF_8)),android.util.Base64.NO_WRAP);}
  static String decrypt(String value)throws Exception{String[] a=value.split(":",2);if(a.length!=2)throw new IOException("S3 credentials are not configured");javax.crypto.Cipher c=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");c.init(javax.crypto.Cipher.DECRYPT_MODE,key(),new javax.crypto.spec.GCMParameterSpec(128,android.util.Base64.decode(a[0],android.util.Base64.NO_WRAP)));return new String(c.doFinal(android.util.Base64.decode(a[1],android.util.Base64.NO_WRAP)),StandardCharsets.UTF_8);}
- synchronized void setS3(String endpoint,String bucket,String region,String access,String secret,String prefix)throws Exception{S3Library config=new S3Library(endpoint,bucket,region,access,secret,prefix);prefs().edit().putString("s3Endpoint",endpoint).putString("s3Bucket",bucket).putString("s3Region",region).putString("s3Access",access).putString("s3Secret",encrypt(secret)).putString("s3Prefix",prefix).putString("libraryBackend","s3").apply();}
+ synchronized void setS3(String endpoint,String bucket,String region,String access,String secret,String prefix)throws Exception{S3Library config=new S3Library(endpoint,bucket,region,access,secret,prefix);config.testConnection();prefs().edit().putString("s3Endpoint",endpoint).putString("s3Bucket",bucket).putString("s3Region",region).putString("s3Access",access).putString("s3Secret",encrypt(secret)).putString("s3Prefix",prefix).putString("libraryBackend","s3").apply();}
 
  String tree(){return service.getSharedPreferences("settings",0).getString("libraryTree","");}
  void setTree(Uri uri){prefs().edit().putString("libraryTree",uri==null?"":uri.toString()).putString("libraryBackend",uri==null?"local":"folder").apply();}
@@ -139,22 +139,25 @@ final class LibraryImport {
  }
  synchronized JSONObject importFile(File download,String name,String cover,boolean keep)throws Exception{
   File dir=keep?service.games:temporary;JSONArray imported=new JSONArray(),warnings=new JSONArray();
-   boolean zipped=zip(download);if(zipped&&dosArchive(download,name)){String base=basename(name);if(base.isEmpty())throw new IOException("Enter a DOS archive filename");String saved=base.toLowerCase(Locale.ROOT).endsWith(".dosz")?base:base.replaceFirst("(?i)\\.zip$","")+".dosz";commit(download,saved,keep);imported.put(saved);}
+   boolean zipped=zip(download);if(zipped&&dosArchive(download,name)){String base=basename(name);if(base.isEmpty())throw new IOException("Enter a DOS archive filename");String saved=base.toLowerCase(Locale.ROOT).endsWith(".dosz")?base:base.replaceFirst("(?i)\\.zip$","")+".dosz";recordCommitWarning(warnings,commit(download,saved,keep));imported.put(saved);}
    else if(zipped){
     Map<String,File> stages=new LinkedHashMap<>();
     try{try(ZipFile z=new ZipFile(download)){Enumeration<? extends ZipEntry> it=z.entries();long expanded=0;int count=0;Set<String> names=new HashSet<>();while(it.hasMoreElements()){
      ZipEntry e=it.nextElement();if(++count>1000)throw new IOException("Archive has too many entries");String leaf=basename(e.getName());if(e.isDirectory()||!game(leaf))continue;if(!names.add(leaf.toLowerCase(Locale.ROOT))){warnings.put("Duplicate archive entry ignored: "+leaf);continue;}
      if(e.getSize()<0||e.getSize()>MAX_GAME-expanded)throw new IOException("ZIP expanded size exceeds limit");File stage=File.createTempFile("extract-",".part",dir);stages.put(leaf,stage);try(InputStream in=z.getInputStream(e);OutputStream out=new FileOutputStream(stage)){long size=copy(in,out,MAX_GAME-expanded);if(size==0)throw new IOException("Empty entry");expanded+=size;}
-    }}for(Map.Entry<String,File> e:stages.entrySet()){try{commit(e.getValue(),e.getKey(),keep);imported.put(e.getKey());}catch(Exception ex){warnings.put(e.getKey()+": "+ex.getMessage());}}}finally{for(File stage:stages.values())stage.delete();}
+    }}for(Map.Entry<String,File> e:stages.entrySet()){try{recordCommitWarning(warnings,commit(e.getValue(),e.getKey(),keep));imported.put(e.getKey());}catch(Exception ex){warnings.put(e.getKey()+": "+ex.getMessage());}}}finally{for(File stage:stages.values())stage.delete();}
 
-   }else{if(name!=null&&name.toLowerCase(Locale.ROOT).endsWith(".dosz"))throw new IOException("DOSZ must be a ZIP archive");if(!game(name))throw new IOException("Unknown game type; enter the correct filename extension");commit(download,name,keep);imported.put(name);}
+   }else{if(name!=null&&name.toLowerCase(Locale.ROOT).endsWith(".dosz"))throw new IOException("DOSZ must be a ZIP archive");if(!game(name))throw new IOException("Unknown game type; enter the correct filename extension");recordCommitWarning(warnings,commit(download,name,keep));imported.put(name);}
    if(imported.length()==0)throw new IOException("No new supported games found: "+warnings);JSONArray ordered=new JSONArray();for(int i=0;i<imported.length();i++)if(imported.getString(i).toLowerCase(Locale.ROOT).endsWith(".cue"))ordered.put(imported.getString(i));for(int i=0;i<imported.length();i++)if(!imported.getString(i).toLowerCase(Locale.ROOT).endsWith(".cue"))ordered.put(imported.getString(i));imported=ordered;
    if(cover!=null&&!cover.trim().isEmpty()&&keep){try{HttpURLConnection c2=connect(cover);ByteArrayOutputStream data=new ByteArrayOutputStream();try(InputStream in=c2.getInputStream()){copy(in,data,MAX_COVER);}finally{c2.disconnect();}for(int i=0;i<imported.length();i++)saveCover(imported.getString(i),data.toByteArray());}catch(Exception e){warnings.put("Cover: "+e.getMessage());}}
    return new JSONObject().put("games",imported).put("warnings",warnings);
  }
- synchronized void commit(File stage,String name,boolean keep)throws Exception{
+ static void recordCommitWarning(JSONArray warnings,String warning){if(warning!=null)warnings.put(warning);}
+ synchronized String commit(File stage,String name,boolean keep)throws Exception{
   File dest=service.safe(keep?service.games:temporary,name);if(resolve(name).exists())throw new IOException("Game already exists");
-  if(keep)mirror(stage,name);if(!stage.renameTo(dest))throw new IOException("Could not save game");
+  if(!stage.renameTo(dest))throw new IOException("Could not save game");
+  if(keep&&external())try{mirror(dest,name);}catch(Exception e){String warning=name+": saved locally; backup failed: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());service.storageMessage=warning;return warning;}
+  return null;
  }
  synchronized void saveCover(String game,byte[] data)throws Exception {
   BitmapFactory.Options opts=new BitmapFactory.Options();opts.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(data,0,data.length,opts);

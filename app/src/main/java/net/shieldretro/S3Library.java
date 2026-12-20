@@ -29,6 +29,9 @@ final class S3Library {
  static byte[] hash(byte[] data)throws Exception{return MessageDigest.getInstance("SHA-256").digest(data);}
  static String hex(byte[] data){StringBuilder b=new StringBuilder();for(byte x:data)b.append(String.format(Locale.ROOT,"%02x",x&255));return b.toString();}
  static byte[] sign(byte[] k,String s)throws Exception{Mac m=Mac.getInstance("HmacSHA256");m.init(new SecretKeySpec(k,"HmacSHA256"));return m.doFinal(s.getBytes(StandardCharsets.UTF_8));}
+ static String errorCode(HttpURLConnection c){
+  try(InputStream in=c.getErrorStream()){if(in==null)return "";ByteArrayOutputStream data=new ByteArrayOutputStream();byte[] buffer=new byte[1024];int n,remaining=8192;while(remaining>0&&(n=in.read(buffer,0,Math.min(buffer.length,remaining)))!=-1){data.write(buffer,0,n);remaining-=n;}String body=new String(data.toByteArray(),StandardCharsets.UTF_8);java.util.regex.Matcher m=java.util.regex.Pattern.compile("<Code>\\s*([A-Za-z0-9._-]{1,80})\\s*</Code>").matcher(body);return m.find()?m.group(1):"";}catch(Exception ignored){return "";}
+ }
  static String fileHash(File f)throws Exception{MessageDigest md=MessageDigest.getInstance("SHA-256");try(InputStream in=new FileInputStream(f)){byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)md.update(b,0,n);}return hex(md.digest());}
  HttpURLConnection request(String method,String object,Map<String,String> params,File file,boolean noOverwrite)throws Exception{
   String uri="/"+enc(bucket)+(object==null?"":"/"+path(key(object)));TreeMap<String,String> q=new TreeMap<>();for(Map.Entry<String,String> e:params.entrySet())q.put(enc(e.getKey()),enc(e.getValue()));StringJoiner query=new StringJoiner("&");for(Map.Entry<String,String> e:q.entrySet())query.add(e.getKey()+"="+e.getValue());String qs=query.toString();URL url=LibraryImport.checked(endpoint+uri+(qs.isEmpty()?"":"?"+qs));
@@ -38,10 +41,14 @@ final class S3Library {
   String toSign="AWS4-HMAC-SHA256\n"+stamp+"\n"+scope+"\n"+hex(hash(canonical.getBytes(StandardCharsets.UTF_8)));
   byte[] k=sign(sign(sign(sign(("AWS4"+secret).getBytes(StandardCharsets.UTF_8),day),region),"s3"),"aws4_request");String auth="AWS4-HMAC-SHA256 Credential="+access+"/"+scope+", SignedHeaders="+signed+", Signature="+hex(sign(k,toSign));
   HttpURLConnection c=(HttpURLConnection)url.openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(12000);c.setReadTimeout(30000);c.setRequestMethod(method);c.setRequestProperty("x-amz-content-sha256",payload);c.setRequestProperty("x-amz-date",stamp);c.setRequestProperty("Authorization",auth);if(noOverwrite)c.setRequestProperty("If-None-Match","*");
-  try{if(file!=null){c.setDoOutput(true);c.setFixedLengthStreamingMode(file.length());try(InputStream in=new FileInputStream(file);OutputStream out=c.getOutputStream()){LibraryImport.copy(in,out,LibraryImport.MAX_GAME);}}int status=c.getResponseCode();if(status<200||status>=300)throw new IOException("S3 HTTP "+status+(status==412?" (object already exists)":""));return c;}catch(Exception e){c.disconnect();throw e;}
+  try{if(file!=null){c.setDoOutput(true);c.setFixedLengthStreamingMode(file.length());try(InputStream in=new FileInputStream(file);OutputStream out=c.getOutputStream()){LibraryImport.copy(in,out,LibraryImport.MAX_GAME);}}int status=c.getResponseCode();if(status<200||status>=300){String code=errorCode(c);throw new IOException("S3 HTTP "+status+" ("+method+(code.isEmpty()?"":": "+code)+(status==412?"; object already exists":"")+")");}return c;}catch(Exception e){c.disconnect();throw e;}
  }
  void put(File f,String name,boolean noOverwrite)throws Exception{HttpURLConnection c=request("PUT",name,Collections.emptyMap(),f,noOverwrite);c.disconnect();}
  void get(String name,File dest,long limit)throws Exception{HttpURLConnection c=request("GET",name,Collections.emptyMap(),null,false);try(InputStream in=c.getInputStream();OutputStream out=new FileOutputStream(dest)){if(LibraryImport.copy(in,out,limit)==0)throw new IOException("Empty object");}finally{c.disconnect();}}
+ void testConnection()throws Exception{
+  Map<String,String> p=new HashMap<>();p.put("list-type","2");p.put("max-keys","1");p.put("prefix",prefix.isEmpty()?"":prefix+"/");p.put("delimiter","/");
+  HttpURLConnection c=request("GET",null,p,null,false);try(InputStream in=c.getInputStream()){XmlPullParser x=Xml.newPullParser();x.setInput(in,"UTF-8");if(x.nextTag()!=XmlPullParser.START_TAG||!"ListBucketResult".equals(x.getName()))throw new IOException("Unexpected S3 listing response");}finally{c.disconnect();}
+ }
  Set<String> list()throws Exception{
   Set<String> result=new LinkedHashSet<>();String continuation="",base=prefix.isEmpty()?"":prefix+"/";
   for(int page=0;page<20;page++){Map<String,String> p=new HashMap<>();p.put("list-type","2");p.put("prefix",base);p.put("delimiter","/");if(!continuation.isEmpty())p.put("continuation-token",continuation);

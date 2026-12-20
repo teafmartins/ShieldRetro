@@ -8,7 +8,7 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 
 *ZX Spectrum gameplay running on NVIDIA Shield TV (2017), using the ShieldRetro web manager.*
 
-## Current version: 0.2.34
+## Current version: 0.2.35
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -293,3 +293,9 @@ On a touchscreen phone or tablet, the APK itself now shows a native Gamepad tool
 - On phones/tablets, the library now offers **Import files** (Android document picker, multiple selection, ROMs and ZIPs), **Import URL** (direct link or static page scan with searchable, multi-select results), and **Free games** (preset download sources).
 - Presets: [David Hembrow's ZX Spectrum games](https://hembrow.eu/spectrum/), [AmigaPD](https://www.amigapd.com/top-100-pd-games-downloads.html) (public domain/shareware; optional charity donations), [nesdoug's free NES games](https://nesdoug.com/2018/09/05/downloads-free-games/), [NESdev 2020/21 competition](https://forums.nesdev.org/viewtopic.php?t=21635), and [µCity](https://codeberg.org/SkyLyrac/ucity/releases) (open-source Game Boy Color).
 - Imports run in the background sequentially, use existing bounded file/ZIP validation and external backing storage, and display a per-batch summary. Games are not bundled. Only download content you have permission to use; author pages may change or require browser-assisted downloads. JavaScript/login forms are not bypassed. Native Android file picker, website compatibility and hardware testing are still required.
+
+## v0.2.35 — Local-first import and S3 error diagnostics
+
+- Save imported games locally before attempting external backup. Remote failures are reported as warnings; the local game is retained and a later Back up library can retry missing objects. Duplicate local files are still rejected, and conditional S3 writes are unchanged.
+- S3 configuration now checks bucket listing with a read-only request before saving; successful listing does not prove write permissions. S3 errors include HTTP method and the provider error code, without logging credentials or raw response bodies.
+- Native Settings includes Use local storage only, without deleting local or remote files. Backblaze needs a standard application key, not the master key. Provider compatibility and device validation are still required.
