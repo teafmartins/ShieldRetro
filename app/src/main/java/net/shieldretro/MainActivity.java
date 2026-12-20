@@ -25,7 +25,7 @@ public class MainActivity extends Activity {
   super.onCreate(b);phoneTouch=getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN)&&(getResources().getConfiguration().uiMode&android.content.res.Configuration.UI_MODE_TYPE_MASK)!=android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;startForegroundService(new Intent(this,RetroService.class));
   android.content.SharedPreferences prefs=getSharedPreferences("tv_ui",0);selectedFilter=prefs.getString("filter","");selectedGame=prefs.getString("game","");selectedCore=prefs.getString("core","");
   menu=new LinearLayout(this);menu.setOrientation(LinearLayout.VERTICAL);menu.setPadding(dp(30),dp(20),dp(30),dp(14));menu.setBackgroundColor(BG);
-  LinearLayout header=row();TextView title=text(phoneTouch?"SHIELD RETRO 0.2.36":"SHIELD RETRO",phoneTouch?17:27,GREEN);title.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);margin(header,title,0,-2,0,0,10,0,1);
+  LinearLayout header=row();TextView title=text(phoneTouch?"SHIELD RETRO 0.2.37":"SHIELD RETRO",phoneTouch?17:27,GREEN);title.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);margin(header,title,0,-2,0,0,10,0,1);
   status=text("Ready",15,FG);status.setSingleLine(true);status.setEllipsize(android.text.TextUtils.TruncateAt.END);margin(header,status,0,-2,0,0,12,0,1);
   settingsButton=button("Settings");settingsButton.setOnClickListener(v->openSettings());margin(header,settingsButton,-2,dp(42),0,0,0,0,0);menu.addView(header);
   pairBar=row();pairBar.setBackground(bg(0xff283c32,GREEN,1,8));pairBar.setPadding(dp(10),dp(6),dp(10),dp(6));pairInfo=text("",15,GREEN);margin(pairBar,pairInfo,0,-2,0,0,8,0,1);
