@@ -42,7 +42,26 @@ final class LibraryImport {
  static long copy(InputStream in,OutputStream out,long limit)throws IOException{byte[] b=new byte[65536];long total=0;int n;while((n=in.read(b))!=-1){total+=n;if(total>limit)throw new IOException("File exceeds size limit");out.write(b,0,n);}return total;}
  static String filename(HttpURLConnection c){String cd=c.getHeaderField("Content-Disposition");if(cd!=null){java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)filename\\*?\\s*=\\s*(?:UTF-8''|\")?([^\";]+)").matcher(cd);if(m.find()){String n=m.group(1).trim();try{n=URLDecoder.decode(n.replace("+","%2B"),"UTF-8");}catch(Exception ignored){}n=basename(n);if(game(n)||archive(n)||image(n))return n;}}return urlName(c.getURL());}
  static boolean zip(File f)throws IOException{try(InputStream in=new FileInputStream(f)){return in.read()==0x50&&in.read()==0x4b&&in.read()==3&&in.read()==4;}}
+ /** GitHub collection URLs use the public tree API rather than HTML blob pages. */
+ JSONObject scanGitHub(String owner,String repo,String branch)throws Exception{
+  String root="https://api.github.com/repos/"+owner+"/"+repo+"/git/trees/"+branch+"?recursive=1";
+  HttpURLConnection c=connect(root);ByteArrayOutputStream data=new ByteArrayOutputStream();
+  try(InputStream in=c.getInputStream()){copy(in,data,MAX_PAGE);}finally{c.disconnect();}
+  JSONObject tree=new JSONObject(new String(data.toByteArray(),StandardCharsets.UTF_8));JSONArray files=tree.getJSONArray("tree"),links=new JSONArray();int total=0,resultBytes=0;boolean truncated=tree.optBoolean("truncated");
+  for(int i=0;i<files.length();i++){
+   JSONObject file=files.optJSONObject(i);if(file==null||!"blob".equals(file.optString("type"))||"120000".equals(file.optString("mode")))continue;
+   String path=file.optString("path"),name=basename(path);long size=file.optLong("size",-1);
+   if(path.isEmpty()||path.length()>2048||size<=0||size>MAX_GAME||(!game(name)&&!archive(name)))continue;
+   // Old GBA .bin files cannot be automatically distinguished from Sega or PS1 images.
+   if(owner.equalsIgnoreCase("retrobrews")&&repo.equalsIgnoreCase("gba-games")&&name.toLowerCase(Locale.ROOT).endsWith(".bin"))continue;
+   String url="https://raw.githubusercontent.com/"+owner+"/"+repo+"/"+branch+"/"+S3Library.path(path);
+   JSONObject item=new JSONObject().put("url",url).put("name",name);int bytes=item.toString().getBytes(StandardCharsets.UTF_8).length+1;total++;
+   if(links.length()<MAX_SCAN_GAMES&&resultBytes+bytes<=MAX_SCAN_RESULT_BYTES){links.put(item);resultBytes+=bytes;}else truncated=true;
+  }
+  return new JSONObject().put("games",links).put("images",new JSONArray()).put("totalGames",total).put("truncated",truncated).put("pageTitle",owner+"/"+repo);
+ }
  JSONObject scan(String input)throws Exception{
+  if(input!=null){java.util.regex.Matcher github=java.util.regex.Pattern.compile("^https://github\\.com/([A-Za-z0-9_-]+)/([A-Za-z0-9_.-]+)/tree/([A-Za-z0-9_.-]+)/?$").matcher(input);if(github.matches())return scanGitHub(github.group(1),github.group(2),github.group(3));}
   HttpURLConnection c=connect(input);try{
    String n=filename(c),type=Objects.toString(c.getContentType(),"").toLowerCase(Locale.ROOT);
    JSONArray links=new JSONArray(),images=new JSONArray();String page=c.getURL().toString();

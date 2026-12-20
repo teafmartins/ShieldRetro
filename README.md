@@ -8,7 +8,7 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 
 *ZX Spectrum gameplay running on NVIDIA Shield TV (2017), using the ShieldRetro web manager.*
 
-## Current version: 0.2.35
+## Current version: 0.2.36
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -299,3 +299,10 @@ On a touchscreen phone or tablet, the APK itself now shows a native Gamepad tool
 - Save imported games locally before attempting external backup. Remote failures are reported as warnings; the local game is retained and a later Back up library can retry missing objects. Duplicate local files are still rejected, and conditional S3 writes are unchanged.
 - S3 configuration now checks bucket listing with a read-only request before saving; successful listing does not prove write permissions. S3 errors include HTTP method and the provider error code, without logging credentials or raw response bodies.
 - Native Settings includes Use local storage only, without deleting local or remote files. Backblaze needs a standard application key, not the master key. Provider compatibility and device validation are still required.
+
+## v0.2.36 — Test bucket and remotely maintained game sources
+
+- **Test bucket** in native S3 Settings uses the entered credentials without saving or changing them. It checks listing, uploads a tiny uniquely named test object, downloads it and compares its bytes, then attempts to delete only that object (specific version when supplied by the provider). Errors identify the failed stage; if deletion is forbidden, the app reports the remaining test object's name. No existing game or backup object is deleted or overwritten. A successful read does not imply deletion permission.
+- **Free games** loads [game-sources.json](app/src/main/assets/game-sources.json) from this repository's main branch when opened, validates the JSON, and caches the last valid catalog. If the network fails, it uses the cache or the bundled copy. The list is searchable by platform or source. Remote changes need no APK update after v0.2.36; delivery may be briefly cached by GitHub.
+- The shared page scanner supports public GitHub collection URLs of the form https://github.com/OWNER/REPOSITORY/tree/BRANCH via the Git Trees API, returning direct raw download links for recognized file types. Limits and ZIP checks still apply. The expanded catalog contains 19 source entries, including seven RetroBrews collections for supported systems. Some external pages require normal browser-assisted downloads; use Open in browser and then Import files. Licenses remain per game; only import content you have permission to use.
+- To update Free games, edit the JSON file on GitHub (main branch), keeping `schema: 1` and the `sources` array. Each entry has `platform`, `name`, and an HTTPS `url`. Keep at most 200 entries and do not include commercial ROMs without distribution permission. The APK includes the same file as its initial offline catalog. Updates are picked up when Free games is reopened; no app update is needed.

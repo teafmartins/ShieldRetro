@@ -2,6 +2,8 @@ name: Build Shield Retro APK
 on:
   push:
     branches: [main, master]
+    paths-ignore:
+      - 'app/src/main/assets/game-sources.json'
   pull_request:
     branches: [main, master]
   workflow_dispatch:

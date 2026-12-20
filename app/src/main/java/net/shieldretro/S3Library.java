@@ -49,6 +49,33 @@ final class S3Library {
   Map<String,String> p=new HashMap<>();p.put("list-type","2");p.put("max-keys","1");p.put("prefix",prefix.isEmpty()?"":prefix+"/");p.put("delimiter","/");
   HttpURLConnection c=request("GET",null,p,null,false);try(InputStream in=c.getInputStream()){XmlPullParser x=Xml.newPullParser();x.setInput(in,"UTF-8");if(x.nextTag()!=XmlPullParser.START_TAG||!"ListBucketResult".equals(x.getName()))throw new IOException("Unexpected S3 listing response");}finally{c.disconnect();}
  }
+ /** Explicit, user-requested probe; only its own random object is removed. */
+ String testBucket(File cache)throws Exception{
+  testConnection();
+  String name="shieldretro-test-"+UUID.randomUUID()+".txt";
+  byte[] expected=("ShieldRetro S3 test "+UUID.randomUUID()).getBytes(StandardCharsets.UTF_8);
+  File upload=File.createTempFile("s3test-",".part",cache),download=null;
+  boolean uploaded=false;String version=null,readError=null,cleanupError=null;
+  try{
+   try(OutputStream out=new FileOutputStream(upload)){out.write(expected);}
+   try{
+    HttpURLConnection c=request("PUT",name,Collections.emptyMap(),upload,true);
+    try{uploaded=true;version=c.getHeaderField("x-amz-version-id");}finally{c.disconnect();}
+   }catch(Exception e){throw new IOException("Listing OK; write test failed: "+testError(e)+". If the connection was interrupted, check for "+name,e);}
+   try{
+    download=File.createTempFile("s3test-",".part",cache);get(name,download,1024);
+    ByteArrayOutputStream data=new ByteArrayOutputStream();try(InputStream in=new FileInputStream(download)){LibraryImport.copy(in,data,1024);}
+    if(!Arrays.equals(expected,data.toByteArray()))throw new IOException("Downloaded data differs from uploaded data");
+   }catch(Exception e){readError=testError(e);}
+  }finally{
+   if(uploaded)try{Map<String,String> p=new HashMap<>();if(version!=null&&!version.isEmpty())p.put("versionId",version);HttpURLConnection c=request("DELETE",name,p,null,false);c.disconnect();}catch(Exception e){cleanupError=testError(e);}
+   upload.delete();if(download!=null)download.delete();
+  }
+  String result="Listing OK · Write OK · "+(readError==null?"Read OK":"Read FAILED: "+readError);
+  result+="\n"+(cleanupError==null?"Test object cleaned up.":"Cleanup failed: "+cleanupError+"\nRemove only this test object if necessary: "+key(name));
+  return result;
+ }
+ static String testError(Exception e){return e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}
  Set<String> list()throws Exception{
   Set<String> result=new LinkedHashSet<>();String continuation="",base=prefix.isEmpty()?"":prefix+"/";
   for(int page=0;page<20;page++){Map<String,String> p=new HashMap<>();p.put("list-type","2");p.put("prefix",base);p.put("delimiter","/");if(!continuation.isEmpty())p.put("continuation-token",continuation);

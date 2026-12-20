@@ -20,13 +20,26 @@ final class NativeGameImport {
  static final ExecutorService WORKER=Executors.newSingleThreadExecutor();
  static final AtomicBoolean BUSY=new AtomicBoolean();
  final AtomicBoolean stopAfterCurrent=new AtomicBoolean();
- static final String[][] SOURCES={
-  {"ZX Spectrum — David Hembrow","https://hembrow.eu/spectrum/"},
-  {"Amiga — AmigaPD (public domain / shareware)","https://www.amigapd.com/top-100-pd-games-downloads.html"},
-  {"NES — nesdoug free games","https://nesdoug.com/2018/09/05/downloads-free-games/"},
-  {"NES — NESdev competition 2020/21","https://neshomebrew.ca/files/2020/Compo2020.zip"},
-  {"Game Boy Color — µCity (open source)","https://codeberg.org/SkyLyrac/ucity/releases"}
- };
+ static final String CATALOG_URL="https://raw.githubusercontent.com/teafmartins/ShieldRetro/main/app/src/main/assets/game-sources.json";
+ static final int CATALOG_MAX=256*1024;
+ static final class Source {
+  final String label,url;
+  Source(String label,String url){this.label=label;this.url=url;}
+ }
+ static List<Source> parseCatalog(String raw)throws Exception{
+  JSONObject doc=new JSONObject(raw);if(doc.optInt("schema")!=1)throw new IOException("Unknown catalog schema");
+  JSONArray items=doc.getJSONArray("sources");if(items.length()<1||items.length()>200)throw new IOException("Invalid catalog size");
+  ArrayList<Source> list=new ArrayList<>();HashSet<String> seen=new HashSet<>();
+  for(int i=0;i<items.length();i++){
+   JSONObject entry=items.getJSONObject(i);String platform=entry.getString("platform").trim(),name=entry.getString("name").trim(),url=entry.getString("url").trim();
+   java.net.URL parsed=new java.net.URL(url);
+   if(platform.isEmpty()||platform.length()>60||name.isEmpty()||name.length()>140||url.length()>2048||!"https".equals(parsed.getProtocol())||parsed.getHost().isEmpty()||parsed.getUserInfo()!=null)throw new IOException("Invalid catalog entry");
+   if(seen.add(url))list.add(new Source(platform+" — "+name,url));
+  }
+  if(list.isEmpty())throw new IOException("Empty game catalog");
+  return list;
+ }
+ static String readCatalog(InputStream in)throws IOException{ByteArrayOutputStream data=new ByteArrayOutputStream();LibraryImport.copy(in,data,CATALOG_MAX);return new String(data.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);}
  final MainActivity activity;
  AlertDialog active;
  NativeGameImport(MainActivity activity){this.activity=activity;}
@@ -44,14 +57,35 @@ final class NativeGameImport {
  }
  void sources(){
   if(!available())return;
-  String[] names=new String[SOURCES.length];for(int i=0;i<names.length;i++)names[i]=SOURCES[i][0];
-  show(new AlertDialog.Builder(activity).setTitle("Free game sources").setItems(names,(d,i)->urlDialog(SOURCES[i][1])).setNegativeButton("Close",null).create());
+  run("Loading game sources",(service,progress)->{
+   android.content.SharedPreferences prefs=service.getSharedPreferences("game_sources",0);String status="Online";
+   List<Source> sources;
+   try{
+    java.net.HttpURLConnection c=LibraryImport.connect(CATALOG_URL);String raw;try(InputStream in=c.getInputStream()){raw=readCatalog(in);}finally{c.disconnect();}
+    sources=parseCatalog(raw);prefs.edit().putString("lastValidCatalog",raw).apply();
+   }catch(Exception onlineError){
+    status="Offline / cached";
+    try{sources=parseCatalog(prefs.getString("lastValidCatalog",""));}catch(Exception cachedError){status="Built-in / offline";try(InputStream in=service.getAssets().open("game-sources.json")){sources=parseCatalog(readCatalog(in));}}
+   }
+   List<Source> catalog=sources;String mode=status;finish(()->showSources(catalog,mode));
+  });
+ }
+ void showSources(List<Source> catalog,String mode){
+  LinearLayout p=panel();EditText filter=field("Search platform or source");p.addView(filter);
+  TextView info=new TextView(activity);info.setText(mode+" · "+catalog.size()+" sources");p.addView(info);
+  ListView list=new ListView(activity);p.addView(list,new LinearLayout.LayoutParams(-1,activity.dp(Math.min(390,Math.max(145,activity.getResources().getDisplayMetrics().heightPixels/activity.getResources().getDisplayMetrics().density/2)))));
+  ArrayList<Source> visible=new ArrayList<>();
+  Runnable refresh=()->{visible.clear();String q=filter.getText().toString().trim().toLowerCase(Locale.ROOT);ArrayList<String> labels=new ArrayList<>();for(Source source:catalog)if(source.label.toLowerCase(Locale.ROOT).contains(q)){visible.add(source);labels.add(source.label);}list.setAdapter(new ArrayAdapter<>(activity,android.R.layout.simple_list_item_1,labels));};
+  filter.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int c){refresh.run();}public void afterTextChanged(Editable e){}});
+  list.setOnItemClickListener((parent,v,pos,id)->urlDialog(visible.get(pos).url));refresh.run();
+  show(new AlertDialog.Builder(activity).setTitle("Free game sources").setView(p).setNegativeButton("Close",null).create());
  }
  void urlDialog(String initial){
   if(!available())return;
   LinearLayout p=panel();EditText url=field("Game or web page URL");url.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);url.setText(initial);p.addView(url);
   EditText name=field("Filename override (optional)");p.addView(name);
   TextView info=new TextView(activity);info.setText("Scan a page for game files, or download a direct game/ZIP link. Only import content you have permission to use.");p.addView(info);
+  Button browse=activity.button("Open in browser");p.addView(browse,new LinearLayout.LayoutParams(-1,activity.dp(42)));browse.setOnClickListener(v->{String value=url.getText().toString().trim();try{java.net.URL parsed=new java.net.URL(value);if(!("https".equals(parsed.getProtocol())||"http".equals(parsed.getProtocol()))||parsed.getHost().isEmpty()||parsed.getUserInfo()!=null)throw new IOException("Use a valid HTTP(S) URL");activity.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(value)));}catch(Exception e){toast("Cannot open page: "+error(e));}});
   AlertDialog d=new AlertDialog.Builder(activity).setTitle("Import from URL").setView(p).setNegativeButton("Cancel",null).setNeutralButton("Download URL",null).setPositiveButton("Find games",null).create();show(d);
   d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{String value=url.getText().toString().trim();if(value.isEmpty()){url.setError("Enter a URL");return;}scan(value);});
   d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{String value=url.getText().toString().trim();if(value.isEmpty()){url.setError("Enter a URL");return;}String filename=name.getText().toString().trim();if(!filename.isEmpty()&&!LibraryImport.game(filename)&&!LibraryImport.archive(filename)){name.setError("Use a supported game or ZIP extension");return;}download(Collections.singletonList(new Entry(value,filename.isEmpty()?"Direct download":filename,filename)));});
@@ -60,7 +94,7 @@ final class NativeGameImport {
  void run(String title,Job job){
   RetroService s=RetroService.instance;if(s==null||!BUSY.compareAndSet(false,true)){toast("Library busy or unavailable");return;}
   stopAfterCurrent.set(false);LinearLayout p=panel();ProgressBar bar=new ProgressBar(activity);p.addView(bar);TextView progress=new TextView(activity);progress.setText("Please wait…");p.addView(progress);
-  AlertDialog.Builder builder=new AlertDialog.Builder(activity).setTitle(title).setView(p).setCancelable(false);boolean stoppable=!title.equals("Finding games");if(stoppable)builder.setNegativeButton("Stop after current",null);AlertDialog wait=builder.create();show(wait);if(stoppable)wait.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v->{stopAfterCurrent.set(true);wait.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);});
+  AlertDialog.Builder builder=new AlertDialog.Builder(activity).setTitle(title).setView(p).setCancelable(false);boolean stoppable=title.equals("Downloading games")||title.equals("Importing local games");if(stoppable)builder.setNegativeButton("Stop after current",null);AlertDialog wait=builder.create();show(wait);if(stoppable)wait.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v->{stopAfterCurrent.set(true);wait.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);});
   WORKER.execute(()->{try{job.run(s,progress);}catch(Exception e){finish(()->message("Import error",error(e)));}finally{BUSY.set(false);}});
  }
  void finish(Runnable result){activity.runOnUiThread(()->{if(alive()){close();activity.lastScan=0;result.run();}});}

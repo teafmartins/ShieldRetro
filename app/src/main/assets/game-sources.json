@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "sources": [
+    {
+      "platform": "ZX Spectrum",
+      "name": "David Hembrow",
+      "url": "https://hembrow.eu/spectrum/"
+    },
+    {
+      "platform": "ZX Spectrum",
+      "name": "RetroBrews collection",
+      "url": "https://github.com/retrobrews/zxspectrum-games/tree/master"
+    },
+    {
+      "platform": "ZX Spectrum",
+      "name": "Infinite Frontiers (authorized downloads)",
+      "url": "https://www.infinitefrontiers.org.uk/zx-spectrum-downloads/"
+    },
+    {
+      "platform": "Amiga",
+      "name": "AmigaPD (public domain / shareware)",
+      "url": "https://www.amigapd.com/top-100-pd-games-downloads.html"
+    },
+    {
+      "platform": "Amiga",
+      "name": "Infinite Frontiers (authorized downloads)",
+      "url": "https://www.infinitefrontiers.org.uk/amiga-downloads/"
+    },
+    {
+      "platform": "NES",
+      "name": "RetroBrews collection",
+      "url": "https://github.com/retrobrews/nes-games/tree/master"
+    },
+    {
+      "platform": "NES",
+      "name": "nesdoug free games",
+      "url": "https://nesdoug.com/2018/09/05/downloads-free-games/"
+    },
+    {
+      "platform": "NES",
+      "name": "NESdev competition 2020/21",
+      "url": "https://neshomebrew.ca/files/2020/Compo2020.zip"
+    },
+    {
+      "platform": "SNES",
+      "name": "RetroBrews collection",
+      "url": "https://github.com/retrobrews/snes-games/tree/master"
+    },
+    {
+      "platform": "Mega Drive",
+      "name": "RetroBrews collection",
+      "url": "https://github.com/retrobrews/md-games/tree/master"
+    },
+    {
+      "platform": "Master System",
+      "name": "RetroBrews collection",
+      "url": "https://github.com/retrobrews/sms-games/tree/master"
+    },
+    {
+      "platform": "Game Boy / Color",
+      "name": "RetroBrews collection",
+      "url": "https://github.com/retrobrews/gbc-games/tree/master"
+    },
+    {
+      "platform": "Game Boy Color",
+      "name": "µCity (open source)",
+      "url": "https://codeberg.org/SkyLyrac/ucity/releases"
+    },
+    {
+      "platform": "GBA",
+      "name": "RetroBrews collection",
+      "url": "https://github.com/retrobrews/gba-games/tree/master"
+    },
+    {
+      "platform": "GBA",
+      "name": "Anguna — author site",
+      "url": "https://www.tolberts.net/anguna/"
+    },
+    {
+      "platform": "PlayStation",
+      "name": "Snake — Mason Barry Games",
+      "url": "https://masonbarrygames.com/snake"
+    },
+    {
+      "platform": "MS-DOS",
+      "name": "Avalon — original freeware",
+      "url": "https://www.avalonrpg.net/original/"
+    },
+    {
+      "platform": "MS-DOS",
+      "name": "DOS Games Archive (browse)",
+      "url": "https://www.dosgamesarchive.com/"
+    },
+    {
+      "platform": "Multiple systems",
+      "name": "PDRoms homebrew (browse)",
+      "url": "https://pdroms.de/"
+    }
+  ]
+}
