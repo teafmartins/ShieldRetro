@@ -33,7 +33,23 @@ public class RetroService extends Service {
  synchronized void capture(int player,int rising){if(rising!=0){capturePlayer=player;captureButton=Integer.numberOfTrailingZeros(rising);captureSerial++;}}
  synchronized JSONObject controllerCapture()throws JSONException{return new JSONObject().put("serial",captureSerial).put("player",capturePlayer).put("button",captureButton);}
  synchronized JSONArray controllerDevices()throws JSONException{JSONArray a=new JSONArray();for(int id:android.view.InputDevice.getDeviceIds()){android.view.InputDevice d=android.view.InputDevice.getDevice(id);if(d!=null&&((d.getSources()&android.view.InputDevice.SOURCE_GAMEPAD)==android.view.InputDevice.SOURCE_GAMEPAD||(d.getSources()&android.view.InputDevice.SOURCE_JOYSTICK)==android.view.InputDevice.SOURCE_JOYSTICK))a.put(new JSONObject().put("name",d.getName()).put("player",player(id)));}return a;}
- String[] overrides(String game,String core)throws JSONException{JSONObject p=profile(game);if(core.contains("swanstation_libretro"))p.put("swanstation_GPU_Renderer","Software");ArrayList<String> values=new ArrayList<>();Iterator<String> it=p.keys();while(it.hasNext()){String k=it.next();values.add(k);values.add(p.getString(k));}return values.toArray(new String[0]);}
+ static final String[] SPECTRUM_MODELS={"Spectrum 48K","Spectrum 128K","Spectrum +2","Spectrum +2A","Spectrum +3"};
+ String spectrumModel(String game)throws JSONException{return profile(game).optString("fuse_machine","");}
+ static String automaticSpectrumModel(String game){
+  String name=game.replaceFirst("\\.[^.]+$","").toLowerCase(Locale.ROOT);
+  if(name.matches(".*(?:^|[^a-z0-9])48\\s*k(?:b)?(?:[^a-z0-9]|$).*"))return "Spectrum 48K";
+  if(name.matches(".*(?:^|[^a-z0-9])128\\s*k(?:b)?(?:[^a-z0-9]|$).*")||name.matches(".*(?:\\(128\\)|\\[128\\]).*"))return "Spectrum 128K";
+  return "";
+ }
+ synchronized void setSpectrumModel(String game,String model)throws Exception{
+  if(!library.resolve(game).isFile()||!recommended(game).equals("fuse"))throw new IOException("Select a ZX Spectrum game");
+  JSONObject options=profile(game);if(model.isEmpty())options.remove("fuse_machine");else{
+   if(!Arrays.asList(SPECTRUM_MODELS).contains(model)&&!model.equals(options.optString("fuse_machine","")))throw new IOException("Invalid Spectrum model");
+   options.put("fuse_machine",model);
+  }
+  getSharedPreferences("profiles",0).edit().putString(profileKey(game),options.toString()).apply();
+ }
+ String[] overrides(String game,String core)throws JSONException{JSONObject p=profile(game);if(core.contains("fuse_libretro")&&!p.has("fuse_machine")){String auto=automaticSpectrumModel(game);if(!auto.isEmpty())p.put("fuse_machine",auto);}if(core.contains("swanstation_libretro"))p.put("swanstation_GPU_Renderer","Software");ArrayList<String> values=new ArrayList<>();Iterator<String> it=p.keys();while(it.hasNext()){String k=it.next();values.add(k);values.add(p.getString(k));}return values.toArray(new String[0]);}
  static final String[][] FIRMWARE={{"ps1","scph5500.bin","Japan","8dd7d5296a650fac7319bce665a6a53c"},{"ps1","scph5501.bin","USA","490f666e1afb15b7362b406ed1cea246"},{"ps1","scph5502.bin","Europe","32736f17079d0b2b7024407c39bd3050"},{"ps1","scph1001.bin","USA 2.0","924e392ed05558ffdb115408c263dccf"},{"ps1","scph7001.bin","USA 4.1","1e68c231d0896b7eadcad1d7d8e76129"},{"ps1","scph101.bin","PS one USA","6e3735ff4c7dc899ee98981385f6f3d0"},{"ps1","PSXONPSP660.bin","PSP","c53ca5908936d412331790f4426c6c33"},{"gba","gba_bios.bin","Game Boy Advance","a860e8c0b6d573d191e4ec7db1b1e4f6"}};
  String firmwareStatus(String[] row)throws Exception{File f=safe(bios,row[1]);if(!f.isFile())return "missing";long size=row[0].equals("gba")?16384:524288;return f.length()==size&&md5(f).equals(row[3])?"verified":"different";}
  boolean hasVerifiedPs1()throws Exception{for(String[] row:FIRMWARE)if(row[0].equals("ps1")&&firmwareStatus(row).equals("verified"))return true;return false;}
