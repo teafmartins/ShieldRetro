@@ -84,7 +84,22 @@ final class LibraryImport {
 
   }finally{c.disconnect();}
  }
- String[] games(){Set<String> names=new TreeSet<>(String.CASE_INSENSITIVE_ORDER);names.addAll(Arrays.asList(service.list(service.games)));names.addAll(Arrays.asList(service.list(temporary)));return names.toArray(new String[0]);}
+ static final String COVER_SUFFIX=".cover.jpg";
+ static boolean sidecar(String name){return name.endsWith(COVER_SUFFIX)&&game(name.substring(0,name.length()-COVER_SUFFIX.length()));}
+ String[] games(){Set<String> names=new TreeSet<>(String.CASE_INSENSITIVE_ORDER);for(File dir:new File[]{service.games,temporary})for(String name:service.list(dir))if(!sidecar(name))names.add(name);return names.toArray(new String[0]);}
+ SharedPreferences removed(){return service.getSharedPreferences("removed_games",0);}
+ String removedKey(String game){return service.profileKey(game).substring(8);}
+ boolean excluded(String game){return removed().getBoolean(removedKey(game),false);}
+ synchronized void deleteGame(String name)throws IOException{
+  if(name.equals(service.activeGame))throw new IOException("Stop the game first");
+  File rom=resolve(name);if(!rom.isFile())throw new IOException("Game not found");
+  if(sidecar(name))throw new IOException("Invalid game");
+  if(!rom.delete())throw new IOException("Could not delete game");
+  removed().edit().putBoolean(removedKey(name),true).apply();
+  for(File dir:new File[]{service.games,temporary}){File side=service.safe(dir,name+COVER_SUFFIX);if(side.exists()&&!side.delete())service.storageMessage="Game removed; could not delete cover";}
+  File legacy=service.legacyCover(name);if(legacy.exists()&&!legacy.delete())service.storageMessage="Game removed; could not delete old cover";
+  service.coverRevision++;
+ }
  File resolve(String name)throws IOException{File local=service.safe(service.games,name);return local.isFile()?local:service.safe(temporary,name);}
  boolean temporary(String name)throws IOException{return !service.safe(service.games,name).isFile()&&service.safe(temporary,name).isFile();}
  android.content.SharedPreferences prefs(){return service.getSharedPreferences("settings",0);}
@@ -132,7 +147,7 @@ final class LibraryImport {
  void fetchBacking(String name,File tmp,long limit,S3Library remote,Map<String,Uri> files)throws Exception{if(remote!=null)remote.get(name,tmp,limit);else try(InputStream in=service.getContentResolver().openInputStream(files.get(name));OutputStream out=new FileOutputStream(tmp)){if(in==null)throw new IOException("Cannot read document");if(copy(in,out,limit)==0)throw new IOException("Empty document");}}
  synchronized JSONObject sync()throws Exception{
   JSONArray added=new JSONArray(),errors=new JSONArray();if(!external())throw new IOException("Select storage on the TV first");boolean cloud=backend().equals("s3");S3Library remote=cloud?s3():null;Map<String,Uri> files=cloud?Collections.emptyMap():children();Set<String> names=cloud?remote.list():files.keySet();String latest=null;
-  for(String name:names){if(configObject(name)){if(latest==null||name.compareTo(latest)>0)latest=name;continue;}boolean cover=name.matches("cover-[0-9a-f-]{36}\\.jpg"),biosFile=name.startsWith(BIOS_PREFIX)&&name.endsWith(".srbackup");if(!game(name)&&!cover&&!biosFile)continue;File tmp=null;try{File dest=service.safe(biosFile?service.bios:cover?service.covers:service.games,biosFile?biosName(name):cover?name.substring(6):name);if(dest.exists())continue;tmp=File.createTempFile("sync-",".part",dest.getParentFile());fetchBacking(name,tmp,biosFile?MAX_BIOS:cover?MAX_COVER:MAX_GAME,remote,files);if(!tmp.renameTo(dest))throw new IOException("Save failed");added.put(dest.getName());}catch(Exception e){errors.put(name+": "+e.getMessage());}finally{if(tmp!=null)tmp.delete();}}
+  for(String name:names){if(configObject(name)){if(latest==null||name.compareTo(latest)>0)latest=name;continue;}boolean cover=name.matches("cover-[0-9a-f-]{36}\\.jpg"),biosFile=name.startsWith(BIOS_PREFIX)&&name.endsWith(".srbackup");boolean side=sidecar(name);if(!game(name)&&!cover&&!biosFile&&!side)continue;if(!biosFile&&(cover?removed().getBoolean(name.substring(6,name.length()-4),false):excluded(side?name.substring(0,name.length()-COVER_SUFFIX.length()):name)))continue;File tmp=null;try{File dest=service.safe(biosFile?service.bios:cover?service.covers:service.games,biosFile?biosName(name):cover?name.substring(6):name);if(dest.exists())continue;tmp=File.createTempFile("sync-",".part",dest.getParentFile());fetchBacking(name,tmp,biosFile?MAX_BIOS:(cover||side)?MAX_COVER:MAX_GAME,remote,files);if(!tmp.renameTo(dest))throw new IOException("Save failed");added.put(dest.getName());if(cover||side)service.coverRevision++;}catch(Exception e){errors.put(name+": "+e.getMessage());}finally{if(tmp!=null)tmp.delete();}}
   if(latest!=null){File tmp=File.createTempFile("config-",".part",service.getCacheDir());try{fetchBacking(latest,tmp,MAX_CONFIG,remote,files);restoreConfig(tmp);}catch(Exception e){errors.put("Configuration: "+e.getMessage());}finally{tmp.delete();}}
   return new JSONObject().put("added",added).put("errors",errors);
  }
@@ -174,15 +189,17 @@ final class LibraryImport {
  static void recordCommitWarning(JSONArray warnings,String warning){if(warning!=null)warnings.put(warning);}
  synchronized String commit(File stage,String name,boolean keep)throws Exception{
   File dest=service.safe(keep?service.games:temporary,name);if(resolve(name).exists())throw new IOException("Game already exists");
-  if(!stage.renameTo(dest))throw new IOException("Could not save game");
+  if(!stage.renameTo(dest))throw new IOException("Could not save game");removed().edit().remove(removedKey(name)).apply();
   if(keep&&external())try{mirror(dest,name);}catch(Exception e){String warning=name+": saved locally; backup failed: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());service.storageMessage=warning;return warning;}
   return null;
  }
- synchronized void saveCover(String game,byte[] data)throws Exception {
+ synchronized void saveCover(String game,byte[] data)throws Exception {saveCover(game,data,false);}
+ synchronized void saveCover(String game,byte[] data,boolean onlyMissing)throws Exception {
+  if(onlyMissing&&service.coverFile(game).isFile())return;
   BitmapFactory.Options opts=new BitmapFactory.Options();opts.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(data,0,data.length,opts);
   if(opts.outWidth<1||opts.outHeight<1||opts.outWidth>8192||opts.outHeight>8192||!Arrays.asList("image/jpeg","image/png","image/webp").contains(opts.outMimeType))throw new IOException("Invalid cover image");
   opts.inJustDecodeBounds=false;opts.inSampleSize=1;while(Math.max(opts.outWidth,opts.outHeight)/opts.inSampleSize>1024)opts.inSampleSize*=2;
-  Bitmap b=BitmapFactory.decodeByteArray(data,0,data.length,opts);if(b==null)throw new IOException("Invalid cover");File dest=service.coverFile(game),tmp=File.createTempFile("cover-",".part",service.covers);
-  try{try(OutputStream out=new FileOutputStream(tmp)){if(!b.compress(Bitmap.CompressFormat.JPEG,85,out))throw new IOException("Cover encoding failed");}if(!tmp.renameTo(dest))throw new IOException("Cover save failed");if(!temporary(game)&&external()){String name="cover-"+dest.getName();if(backend().equals("s3")){s3().put(dest,name,false);return;}ContentResolver cr=service.getContentResolver();Uri existing=children().get(name);if(existing==null)mirror(dest,name);else try(InputStream in=new FileInputStream(dest);OutputStream out=cr.openOutputStream(existing,"wt")){if(out==null)throw new IOException("Cannot update remote cover");copy(in,out,MAX_COVER);}}}finally{b.recycle();tmp.delete();}
+  Bitmap b=BitmapFactory.decodeByteArray(data,0,data.length,opts);if(b==null)throw new IOException("Invalid cover");File dest=service.sidecarCover(game),tmp=File.createTempFile("cover-",".part",dest.getParentFile());
+  try{try(OutputStream out=new FileOutputStream(tmp)){if(!b.compress(Bitmap.CompressFormat.JPEG,85,out))throw new IOException("Cover encoding failed");}if(!tmp.renameTo(dest))throw new IOException("Cover save failed");service.coverRevision++;if(!temporary(game)&&external()){String name=dest.getName();if(backend().equals("s3")){s3().put(dest,name,false);return;}ContentResolver cr=service.getContentResolver();Uri existing=children().get(name);if(existing==null)mirror(dest,name);else try(InputStream in=new FileInputStream(dest);OutputStream out=cr.openOutputStream(existing,"wt")){if(out==null)throw new IOException("Cannot update remote cover");copy(in,out,MAX_COVER);}}}finally{b.recycle();tmp.delete();}
  }
 }
