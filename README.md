@@ -8,7 +8,7 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 
 *ZX Spectrum gameplay running on NVIDIA Shield TV (2017), using the ShieldRetro web manager.*
 
-## Current version: 0.2.40
+## Current version: 0.2.41
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -306,6 +306,13 @@ On a touchscreen phone or tablet, the APK itself now shows a native Gamepad tool
 - **Free games** loads [game-sources.json](app/src/main/assets/game-sources.json) from this repository's main branch when opened, validates the JSON, and caches the last valid catalog. If the network fails, it uses the cache or the bundled copy. The list is searchable by platform or source. Remote changes need no APK update after v0.2.36; delivery may be briefly cached by GitHub.
 - The shared page scanner supports public GitHub collection URLs of the form https://github.com/OWNER/REPOSITORY/tree/BRANCH via the Git Trees API, returning direct raw download links for recognized file types. Limits and ZIP checks still apply. The expanded catalog contains 19 source entries, including seven RetroBrews collections for supported systems. Some external pages require normal browser-assisted downloads; use Open in browser and then Import files. Licenses remain per game; only import content you have permission to use.
 - To update Free games, edit the JSON file on GitHub (main branch), keeping `schema: 1` and the `sources` array. Each entry has `platform`, `name`, and an HTTPS `url`. Keep at most 200 entries and do not include commercial ROMs without distribution permission. The APK includes the same file as its initial offline catalog. Updates are picked up when Free games is reopened; no app update is needed.
+
+## v0.2.41 — Emulator information and local library storage
+
+- Double-tap a system tab (or press OK/A twice on TV) to open an information dialog. Long-press or select the library game count as alternatives. All systems shows library totals.
+- The web manager offers the same dialog on double-clicking platform logos or using Info beside the system filter.
+- Shows installed cores, supported library formats, model/firmware and control guidance, local game counts, cover counts, game and cover bytes, temporary storage, largest game file, free device space and configured backup type.
+- Storage figures describe local library files and associated artwork, not S3 bucket usage, BIOS, saves or emulator binary space. Multi-file games can count as multiple entries.
 
 ## v0.2.40 — ZX Spectrum 128K model selection
 

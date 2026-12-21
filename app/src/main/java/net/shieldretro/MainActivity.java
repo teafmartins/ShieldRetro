@@ -5,14 +5,14 @@ public class MainActivity extends Activity {
  final NativeGameImport nativeImport=new NativeGameImport(this);
  final int BG=0xff10181d,PANEL=0xff1a292f,GREEN=0xffa7e66c,FG=0xffe7eee9,MUTED=0xffa6b9b5;
  LinearLayout menu,pairBar; ImageView screen; NativeTouchControls nativeControls; boolean phoneTouch; TextView nativeGameTitle; Button nativePadButton,nativeKeyboardButton; String nativeGame=""; TextView status,managerInfo,pairInfo,libraryCount,selectionInfo,emptyLibrary; Button pairApprove,pairReject,settingsButton; ImageButton deleteButton;
- GridView grid; GameAdapter adapter; TextView[] filterTabs;
+ GridView grid; GameAdapter adapter; TextView[] filterTabs; String lastInfoSystem=null; long lastInfoTap=0; AlertDialog systemInfoDialog;
  String displayedPairId="",selectedGame="",selectedFilter="",selectedCore="";
  String[] allGames={}; ArrayList<String> visibleGames=new ArrayList<>(); boolean playing,storageBusy; long lastScan,lastCoverStamp,lastAddress,lastMenuMove; int lastMenuDirection; String managerAddress="";
  final java.util.concurrent.ExecutorService coverWorker=java.util.concurrent.Executors.newFixedThreadPool(2);
  final android.util.LruCache<String,android.graphics.Bitmap> coverCache=new android.util.LruCache<String,android.graphics.Bitmap>(8*1024*1024){
   @Override protected int sizeOf(String key,android.graphics.Bitmap image){return image.getByteCount();}
  };
- static final String[] SYSTEMS={"","ZX Spectrum","Commodore Amiga","Nintendo NES","Super Nintendo","Sega Mega Drive","Game Boy Advance","PlayStation","IBM PC / MS-DOS","Other"};
+ static final String[] SYSTEMS=SystemInfo.SYSTEMS;
  static final String[] TAB_LABELS={"ALL","ZX","AMIGA","NES","SNES","MEGA DRIVE","GBA","PS1","DOS","OTHER"};
  int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
  android.graphics.drawable.GradientDrawable bg(int color,int stroke,int thickness,int radius){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));if(thickness>0)d.setStroke(dp(thickness),stroke);return d;}
@@ -26,13 +26,13 @@ public class MainActivity extends Activity {
   super.onCreate(b);phoneTouch=getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN)&&(getResources().getConfiguration().uiMode&android.content.res.Configuration.UI_MODE_TYPE_MASK)!=android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;startForegroundService(new Intent(this,RetroService.class));
   android.content.SharedPreferences prefs=getSharedPreferences("tv_ui",0);selectedFilter=prefs.getString("filter","");selectedGame=prefs.getString("game","");selectedCore=prefs.getString("core","");
   menu=new LinearLayout(this);menu.setOrientation(LinearLayout.VERTICAL);menu.setPadding(dp(30),dp(20),dp(30),dp(14));menu.setBackgroundColor(BG);
-  LinearLayout header=row();TextView title=text(phoneTouch?"SHIELD RETRO 0.2.40":"SHIELD RETRO",phoneTouch?17:27,GREEN);title.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);margin(header,title,0,-2,0,0,10,0,1);
+  LinearLayout header=row();TextView title=text(phoneTouch?"SHIELD RETRO 0.2.41":"SHIELD RETRO",phoneTouch?17:27,GREEN);title.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);margin(header,title,0,-2,0,0,10,0,1);
   status=text("Ready",15,FG);status.setSingleLine(true);status.setEllipsize(android.text.TextUtils.TruncateAt.END);margin(header,status,0,-2,0,0,12,0,1);
   settingsButton=button("Settings");settingsButton.setOnClickListener(v->openSettings());margin(header,settingsButton,-2,dp(42),0,0,0,0,0);menu.addView(header);
   pairBar=row();pairBar.setBackground(bg(0xff283c32,GREEN,1,8));pairBar.setPadding(dp(10),dp(6),dp(10),dp(6));pairInfo=text("",15,GREEN);margin(pairBar,pairInfo,0,-2,0,0,8,0,1);
   pairApprove=button("Approve browser");pairApprove.setOnClickListener(v->{RetroService s=RetroService.instance;if(s!=null&&s.pairing.approve(displayedPairId))Toast.makeText(this,"Browser approved",Toast.LENGTH_SHORT).show();updatePairing(s);});margin(pairBar,pairApprove,-2,dp(36),0,0,6,0,0);
   pairReject=button("Reject");pairReject.setOnClickListener(v->{RetroService s=RetroService.instance;if(s!=null)s.pairing.reject(displayedPairId);updatePairing(s);});margin(pairBar,pairReject,-2,dp(36),0,0,0,0,0);pairBar.setVisibility(View.GONE);margin(menu,pairBar,-1,-2,0,8,0,0,0);
-  LinearLayout filters=row();filterTabs=new TextView[SYSTEMS.length];for(int i=0;i<SYSTEMS.length;i++){final String system=SYSTEMS[i];TextView tab=text(TAB_LABELS[i],13,FG);tab.setGravity(Gravity.CENTER);tab.setSingleLine(true);tab.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);tab.setFocusable(true);tab.setClickable(true);tab.setBackground(focusBackground());tab.setOnClickListener(v->{if(!system.equals(selectedFilter)){selectedFilter=system;getSharedPreferences("tv_ui",0).edit().putString("filter",system).apply();applyFilter(false);}});filterTabs[i]=tab;margin(filters,tab,0,dp(38),0,0,i==SYSTEMS.length-1?0:8,0,1);}
+  LinearLayout filters=row();filterTabs=new TextView[SYSTEMS.length];for(int i=0;i<SYSTEMS.length;i++){final String system=SYSTEMS[i];TextView tab=text(TAB_LABELS[i],13,FG);tab.setGravity(Gravity.CENTER);tab.setSingleLine(true);tab.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);tab.setFocusable(true);tab.setClickable(true);tab.setBackground(focusBackground());tab.setContentDescription((system.isEmpty()?"All systems":system)+", press twice for information");tab.setTooltipText("Press twice for emulator information");tab.setOnClickListener(v->selectSystemTab(system));tab.setOnLongClickListener(v->{lastInfoSystem=null;lastInfoTap=0;showSystemInfo(system);return true;});filterTabs[i]=tab;margin(filters,tab,0,dp(38),0,0,i==SYSTEMS.length-1?0:8,0,1);}
   margin(menu,filters,-1,-2,0,12,0,10,0);
   if(phoneTouch){
    LinearLayout imports=row();
@@ -41,7 +41,7 @@ public class MainActivity extends Activity {
    for(Button importButton:new Button[]{local,url,sources}){importButton.setTextSize(13);importButton.setPadding(dp(4),0,dp(4),0);margin(imports,importButton,0,dp(48),0,0,importButton==sources?0:6,0,1);}
    margin(menu,imports,-1,-2,0,0,0,10,0);
   }
-  LinearLayout section=row();TextView libraryTitle=text("Game library",20,FG);libraryTitle.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);margin(section,libraryTitle,0,-2,0,0,0,0,1);libraryCount=text("0 games",14,MUTED);section.addView(libraryCount);deleteButton=iconButton(android.R.drawable.ic_menu_delete,"Delete a game");deleteButton.setOnClickListener(v->chooseDelete());margin(section,deleteButton,dp(38),dp(38),8,0,0,0,0);ImageButton recover=iconButton(android.R.drawable.ic_menu_revert,"Recover games from storage");recover.setOnClickListener(v->chooseRecover());margin(section,recover,dp(38),dp(38),4,0,0,0,0);margin(menu,section,-1,-2,0,0,0,8,0);
+  LinearLayout section=row();TextView libraryTitle=text("Game library",20,FG);libraryTitle.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);margin(section,libraryTitle,0,-2,0,0,0,0,1);libraryCount=text("0 games",14,MUTED);libraryCount.setFocusable(true);libraryCount.setTooltipText("Library storage and emulator information");libraryCount.setOnClickListener(v->showSystemInfo(selectedFilter));section.addView(libraryCount);deleteButton=iconButton(android.R.drawable.ic_menu_delete,"Delete a game");deleteButton.setOnClickListener(v->chooseDelete());margin(section,deleteButton,dp(38),dp(38),8,0,0,0,0);ImageButton recover=iconButton(android.R.drawable.ic_menu_revert,"Recover games from storage");recover.setOnClickListener(v->chooseRecover());margin(section,recover,dp(38),dp(38),4,0,0,0,0);margin(menu,section,-1,-2,0,0,0,8,0);
   android.widget.FrameLayout libraryArea=new android.widget.FrameLayout(this);grid=new GridView(this);grid.setId(View.generateViewId());grid.setNumColumns(GridView.AUTO_FIT);grid.setColumnWidth(dp(getResources().getDisplayMetrics().heightPixels/getResources().getDisplayMetrics().density<600?142:156));grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);grid.setHorizontalSpacing(dp(12));grid.setVerticalSpacing(dp(12));grid.setClipToPadding(false);grid.setPadding(dp(3),dp(3),dp(3),dp(6));grid.setFocusable(true);grid.setFocusableInTouchMode(true);grid.setDrawSelectorOnTop(true);grid.setSelector(bg(Color.TRANSPARENT,GREEN,3,9));grid.setVerticalScrollBarEnabled(false);
   adapter=new GameAdapter();grid.setAdapter(adapter);grid.setOnItemClickListener((parent,view,position,id)->{if(position>=0&&position<visibleGames.size())playGame(visibleGames.get(position));});
   grid.setOnItemLongClickListener((parent,view,position,id)->{if(position>=0&&position<visibleGames.size())gameOptions(visibleGames.get(position));return true;});
@@ -55,10 +55,21 @@ public class MainActivity extends Activity {
  String titleFor(String name){return name.replaceFirst("\\.[^.]+$","").replace('_',' ');}
  String systemMark(String system){if(system.equals(SYSTEMS[1]))return "ZX";if(system.equals(SYSTEMS[2]))return "AMIGA";if(system.equals(SYSTEMS[3]))return "NES";if(system.equals(SYSTEMS[4]))return "SNES";if(system.equals(SYSTEMS[5]))return "MEGA DRIVE";if(system.equals(SYSTEMS[6]))return "GBA";if(system.equals(SYSTEMS[7]))return "PS1";if(system.equals(SYSTEMS[8]))return "DOS";return "RETRO";}
  int systemColor(String system){if(system.equals(SYSTEMS[1]))return 0xff22516b;if(system.equals(SYSTEMS[2]))return 0xff41345f;if(system.equals(SYSTEMS[3]))return 0xff63363d;if(system.equals(SYSTEMS[4]))return 0xff354b68;if(system.equals(SYSTEMS[5]))return 0xff2b4265;if(system.equals(SYSTEMS[6]))return 0xff493d72;if(system.equals(SYSTEMS[7]))return 0xff5a555e;if(system.equals(SYSTEMS[8]))return 0xff335b51;return 0xff384b48;}
+ void selectSystemTab(String system){
+  long now=SystemClock.elapsedRealtime();boolean twice=system.equals(lastInfoSystem)&&now-lastInfoTap<=(phoneTouch?500:750);
+  lastInfoSystem=twice?null:system;lastInfoTap=twice?0:now;
+  if(!system.equals(selectedFilter)){selectedFilter=system;getSharedPreferences("tv_ui",0).edit().putString("filter",system).apply();applyFilter(false);}
+  if(twice)showSystemInfo(system);
+ }
+ void showSystemInfo(String system){
+  RetroService s=RetroService.instance;if(s==null)return;if(systemInfoDialog!=null&&systemInfoDialog.isShowing())return;
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle(system.isEmpty()?"All systems":system).setMessage("Calculating library storage…").setPositiveButton("Close",null).create();systemInfoDialog=dialog;dialog.setOnDismissListener(d->{if(systemInfoDialog==dialog)systemInfoDialog=null;});dialog.show();
+  try{coverWorker.execute(()->{String result;try{result=SystemInfo.get(s,system).getString("summary");}catch(Exception e){result="Information unavailable: "+S3Library.testError(e);}final String message=result;h.post(()->{if(!isDestroyed()&&dialog.isShowing())dialog.setMessage(message);});});}catch(java.util.concurrent.RejectedExecutionException e){dialog.setMessage("Information unavailable");}
+ }
  void applyFilter(boolean focus){
   String previous=selectedGame;visibleGames.clear();for(String name:allGames)if(selectedFilter.isEmpty()||selectedFilter.equals(systemFor(name)))visibleGames.add(name);
   for(int i=0;i<SYSTEMS.length;i++)filterTabs[i].setSelected(SYSTEMS[i].equals(selectedFilter));
-  libraryCount.setText(visibleGames.size()+" / "+allGames.length+" games");emptyLibrary.setText(allGames.length==0?(phoneTouch?"No games yet. Import files or find free games.":"No games yet. Import games from the web manager."):"No games in this system.");emptyLibrary.setVisibility(visibleGames.isEmpty()?View.VISIBLE:View.GONE);grid.setVisibility(visibleGames.isEmpty()?View.INVISIBLE:View.VISIBLE);
+  libraryCount.setText(visibleGames.size()+" / "+allGames.length+" games");libraryCount.setContentDescription(visibleGames.size()+" of "+allGames.length+" games. Open storage and emulator information");emptyLibrary.setText(allGames.length==0?(phoneTouch?"No games yet. Import files or find free games.":"No games yet. Import games from the web manager."):"No games in this system.");emptyLibrary.setVisibility(visibleGames.isEmpty()?View.VISIBLE:View.GONE);grid.setVisibility(visibleGames.isEmpty()?View.INVISIBLE:View.VISIBLE);
   adapter.notifyDataSetChanged();int position=visibleGames.indexOf(previous);if(position<0)position=0;if(!visibleGames.isEmpty()){selectedGame=visibleGames.get(position);grid.setSelection(position);if(focus)grid.post(()->{if(!playing&&grid.getVisibility()==View.VISIBLE)grid.requestFocus();});}else selectedGame="";updateSelection();
  }
  void updateSelection(){deleteButton.setEnabled(!visibleGames.isEmpty());selectionInfo.setText(selectedGame.isEmpty()?"Choose a system or import games":"OK / A to play  ·  "+titleFor(selectedGame));}
