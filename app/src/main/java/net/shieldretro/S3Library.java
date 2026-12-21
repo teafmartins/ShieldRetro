@@ -62,6 +62,7 @@ final class S3Library {
   return request("PUT",name,Collections.emptyMap(),f,noOverwrite);
  }
  void put(File f,String name,boolean noOverwrite)throws Exception{HttpURLConnection c=putRequest(f,name,noOverwrite);c.disconnect();}
+ void delete(String name)throws Exception{HttpURLConnection c=request("DELETE",name,Collections.emptyMap(),null,false);c.disconnect();}
  void get(String name,File dest,long limit)throws Exception{HttpURLConnection c=request("GET",name,Collections.emptyMap(),null,false);try(InputStream in=c.getInputStream();OutputStream out=new FileOutputStream(dest)){if(LibraryImport.copy(in,out,limit)==0)throw new IOException("Empty object");}finally{c.disconnect();}}
  void testConnection()throws Exception{
   Map<String,String> p=new HashMap<>();p.put("list-type","2");p.put("max-keys","1");p.put("prefix",prefix.isEmpty()?"":prefix+"/");p.put("delimiter","/");

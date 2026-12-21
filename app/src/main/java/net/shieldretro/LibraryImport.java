@@ -90,15 +90,70 @@ final class LibraryImport {
  SharedPreferences removed(){return service.getSharedPreferences("removed_games",0);}
  String removedKey(String game){return service.profileKey(game).substring(8);}
  boolean excluded(String game){return removed().getBoolean(removedKey(game),false);}
- synchronized void deleteGame(String name)throws IOException{
+ String storageIdentity(){String b=backend();if(b.equals("s3"))return b+"\n"+prefs().getString("s3Endpoint","")+"\n"+prefs().getString("s3Bucket","")+"\n"+prefs().getString("s3Prefix","");return b.equals("folder")?b+"\n"+tree():b;}
+ void requireStorage(String expected)throws IOException{if(!storageIdentity().equals(expected))throw new IOException("Storage configuration changed; try again");}
+ String legacyObject(String game)throws IOException{return "cover-"+service.legacyCover(game).getName();}
+ synchronized String deleteGame(String name,boolean alsoExternal,String expected)throws Exception{
+  requireStorage(expected);
   if(name.equals(service.activeGame))throw new IOException("Stop the game first");
-  File rom=resolve(name);if(!rom.isFile())throw new IOException("Game not found");
-  if(sidecar(name))throw new IOException("Invalid game");
-  if(!rom.delete())throw new IOException("Could not delete game");
+  File rom=resolve(name);if(!rom.isFile()||!game(name))throw new IOException("Game not found");
+  if(alsoExternal&&!external())throw new IOException("No external storage configured");
+  if(external()){
+   S3Library remote=backend().equals("s3")?s3():null;Map<String,Uri> files=remote==null?children():Collections.emptyMap();Set<String> names=remote!=null?remote.list():files.keySet();
+   String side=name+COVER_SUFFIX,legacy=legacyObject(name);
+   if(alsoExternal){
+    try{
+     // Remove artwork first; if that fails, the game remains available.
+     for(String object:new String[]{side,legacy,name})if(names.contains(object)){
+      if(remote!=null)remote.delete(object);
+      else if(!DocumentsContract.deleteDocument(service.getContentResolver(),files.get(object)))throw new IOException("Could not delete "+object);
+     }
+     Set<String> remaining=remote!=null?remote.list():children().keySet();
+     if(remaining.contains(name)||remaining.contains(side)||remaining.contains(legacy))throw new IOException("One or more objects are still visible in storage");
+    }catch(Exception e){throw new IOException("External deletion incomplete; local game kept. "+S3Library.testError(e),e);}
+   }else{
+    // Do not discard the only copy when a previous backup failed.
+    try{
+     if(!names.contains(name))mirror(rom,name);
+     File art=service.coverFile(name);if(art.isFile()&&!names.contains(side)&&!names.contains(legacy))mirror(art,side);
+    }catch(Exception e){throw new IOException("Could not ensure a recoverable backup; local game kept. "+S3Library.testError(e),e);}
+   }
+  }
+  if(name.equals(service.activeGame))throw new IOException("Game is running; local file kept");
+  if(!rom.delete())throw new IOException("Could not delete local game");
   removed().edit().putBoolean(removedKey(name),true).apply();
-  for(File dir:new File[]{service.games,temporary}){File side=service.safe(dir,name+COVER_SUFFIX);if(side.exists()&&!side.delete())service.storageMessage="Game removed; could not delete cover";}
-  File legacy=service.legacyCover(name);if(legacy.exists()&&!legacy.delete())service.storageMessage="Game removed; could not delete old cover";
+  boolean warning=false;
+  for(File dir:new File[]{service.games,temporary}){
+   File duplicate=service.safe(dir,name);if(duplicate.exists()&&!duplicate.delete())warning=true;
+   File side=service.safe(dir,name+COVER_SUFFIX);if(side.exists()&&!side.delete())warning=true;
+  }
+  File legacy=service.legacyCover(name);if(legacy.exists()&&!legacy.delete())warning=true;
   service.coverRevision++;
+  return warning?"Game removal incomplete: some local files could not be deleted":alsoExternal?"Game deleted from device and storage":external()?"Game removed from device; backup retained":"Game deleted";
+ }
+ synchronized String[] recoverableGames(String expected)throws Exception{
+  requireStorage(expected);if(!external())throw new IOException("Configure external storage first");
+  Set<String> names=backend().equals("s3")?s3().list():children().keySet();Set<String> result=new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+  for(String name:names)if(game(name))try{if(!resolve(name).isFile())result.add(name);}catch(IOException invalidName){/* Ignore unsafe external filenames. */}
+  return result.toArray(new String[0]);
+ }
+ void restoreObject(String name,File dest,long max,S3Library remote,Map<String,Uri> files)throws Exception{
+  File tmp=File.createTempFile("recover-",".part",dest.getParentFile());try{fetchBacking(name,tmp,max,remote,files);if(!tmp.renameTo(dest))throw new IOException("Could not save "+dest.getName());}finally{tmp.delete();}
+ }
+ synchronized String restoreGame(String name,String expected)throws Exception{
+  requireStorage(expected);if(!external())throw new IOException("Configure external storage first");if(!game(name))throw new IOException("Invalid game");
+  if(resolve(name).isFile())throw new IOException("Game already exists on this device");
+  S3Library remote=backend().equals("s3")?s3():null;Map<String,Uri> files=remote==null?children():Collections.emptyMap();Set<String> names=remote!=null?remote.list():files.keySet();
+  if(!names.contains(name))throw new IOException("Game no longer exists in external storage");
+  restoreObject(name,service.safe(service.games,name),MAX_GAME,remote,files);
+  removed().edit().remove(removedKey(name)).apply();
+  String side=name+COVER_SUFFIX,legacy=legacyObject(name);
+  try{
+   if(names.contains(side))restoreObject(side,service.safe(service.games,side),MAX_COVER,remote,files);
+   else if(names.contains(legacy))restoreObject(legacy,service.legacyCover(name),MAX_COVER,remote,files);
+  }catch(Exception e){return "Game recovered; cover recovery failed: "+S3Library.testError(e);}
+  finally{service.coverRevision++;}
+  return "Game recovered";
  }
  File resolve(String name)throws IOException{File local=service.safe(service.games,name);return local.isFile()?local:service.safe(temporary,name);}
  boolean temporary(String name)throws IOException{return !service.safe(service.games,name).isFile()&&service.safe(temporary,name).isFile();}
@@ -112,7 +167,7 @@ final class LibraryImport {
  synchronized void setS3(String endpoint,String bucket,String region,String access,String secret,String prefix)throws Exception{S3Library config=new S3Library(endpoint,bucket,region,access,secret,prefix);config.testConnection();prefs().edit().putString("s3Endpoint",endpoint).putString("s3Bucket",bucket).putString("s3Region",region).putString("s3Access",access).putString("s3Secret",encrypt(secret)).putString("s3Prefix",prefix).putString("libraryBackend","s3").apply();}
 
  String tree(){return service.getSharedPreferences("settings",0).getString("libraryTree","");}
- void setTree(Uri uri){prefs().edit().putString("libraryTree",uri==null?"":uri.toString()).putString("libraryBackend",uri==null?"local":"folder").apply();}
+ synchronized void setTree(Uri uri){prefs().edit().putString("libraryTree",uri==null?"":uri.toString()).putString("libraryBackend",uri==null?"local":"folder").apply();}
  Uri root()throws IOException{String raw=tree();if(raw.isEmpty())throw new IOException("Select a library folder on the TV first");Uri t=Uri.parse(raw);return DocumentsContract.buildDocumentUriUsingTree(t,DocumentsContract.getTreeDocumentId(t));}
  static final String[] COL={DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE};
  Map<String,Uri> children()throws IOException{
@@ -153,7 +208,7 @@ final class LibraryImport {
  }
  synchronized JSONObject backup()throws Exception{
   if(!external())throw new IOException("Select storage on the TV first");Set<String> existing=backend().equals("s3")?s3().list():children().keySet();JSONArray saved=new JSONArray(),errors=new JSONArray();
-  for(File folder:new File[]{service.games,service.covers,service.bios})for(String name:service.list(folder)){String target=folder==service.covers?"cover-"+name:folder==service.bios?biosObject(name):name;if(existing.contains(target))continue;try{mirror(service.safe(folder,name),target);saved.put(target);}catch(Exception e){errors.put(target+": "+e.getMessage());}}
+  for(File folder:new File[]{service.games,service.covers,service.bios})for(String name:service.list(folder)){if(folder==service.games&&excluded(sidecar(name)?name.substring(0,name.length()-COVER_SUFFIX.length()):name)||folder==service.covers&&name.endsWith(".jpg")&&removed().getBoolean(name.substring(0,name.length()-4),false))continue;String target=folder==service.covers?"cover-"+name:folder==service.bios?biosObject(name):name;if(existing.contains(target))continue;try{mirror(service.safe(folder,name),target);saved.put(target);}catch(Exception e){errors.put(target+": "+e.getMessage());}}
   File tmp=File.createTempFile("config-",".part",service.getCacheDir());try{byte[] bytes=portableConfig().toString().getBytes(StandardCharsets.UTF_8);if(bytes.length>MAX_CONFIG)throw new IOException("Configuration backup exceeds size limit");String hash=android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(bytes),android.util.Base64.NO_WRAP);String target=CONFIG_PREFIX+String.format(Locale.ROOT,"%013d",System.currentTimeMillis())+"-"+UUID.randomUUID().toString().substring(0,8)+".json";String previous=prefs().getString("backupConfigObject","");if(!hash.equals(prefs().getString("backupConfigHash",""))||!existing.contains(previous)){try(OutputStream out=new FileOutputStream(tmp)){out.write(bytes);}mirror(tmp,target);prefs().edit().putString("backupConfigHash",hash).putString("backupConfigObject",target).apply();saved.put("Settings and profiles");}}catch(Exception e){errors.put("Configuration: "+e.getMessage());}finally{tmp.delete();}
   return new JSONObject().put("added",saved).put("errors",errors);
  }
