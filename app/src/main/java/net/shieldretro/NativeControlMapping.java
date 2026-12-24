@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
@@ -50,7 +51,7 @@ final class NativeControlMapping {
         for(int i=0;i<keys.size();i++)if(keys.get(i).code==code)return i;
         keys.add(new Choice("Key code "+code,code));return keys.size()-1;
     }
-    private static String labelFor(String core,int input){
+    static String labelFor(String core,int input){
         if(core.contains("fuse")||core.contains("puae")){
             if(input==0)return "Fire";if(input==8)return "Fire 2";
         }else if(core.contains("pcsx")||core.contains("swanstation")){
@@ -59,6 +60,47 @@ final class NativeControlMapping {
             if(input==1)return "A";if(input==0)return "B";if(input==8)return "C";if(input==10)return "X";if(input==9)return "Y";if(input==11)return "Z";if(input==2)return "Mode";
         }
         return INPUT[input];
+    }
+    static String keyLabel(int code){for(Choice c:keys())if(c.code==code)return c.label;return "Key "+code;}
+    static int[] changeKey(int[] old,int bit,int code,boolean keepJoystick){
+        int[] next=old.clone();next[16+bit]=code;
+        next[bit]=keepJoystick?(old[bit]>0?old[bit]:bit+1):0;return next;
+    }
+    private static void quickRow(MainActivity activity,LinearLayout content,String[] labels,int[] codes,java.util.function.IntConsumer select){
+        LinearLayout row=activity.row();for(int i=0;i<codes.length;i++){final int code=codes[i];Button b=activity.button(labels[i]);b.setTextSize(12);b.setPadding(0,0,0,0);b.setOnClickListener(v->select.accept(code));activity.margin(row,b,0,activity.dp(38),1,1,1,1,1);}content.addView(row);
+    }
+    private static void quickLetters(MainActivity activity,LinearLayout content,String letters,java.util.function.IntConsumer select){
+        String[] labels=new String[letters.length()];int[] codes=new int[letters.length()];for(int i=0;i<letters.length();i++){codes[i]=letters.charAt(i);labels[i]=String.valueOf(Character.toUpperCase(letters.charAt(i)));}quickRow(activity,content,labels,codes,select);
+    }
+    static void quickKey(MainActivity activity,RetroService s,String game,NativeTouchControls controls,int bit){
+        if(!game.equals(s.activeGame)||!controls.isMappingMode()||activity.quickMappingDialog!=null&&activity.quickMappingDialog.isShowing())return;
+        try{
+            int[] map=s.loadController(game,0);String label=labelFor(s.activeCore,bit);
+            LinearLayout content=new LinearLayout(activity);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(activity.dp(8),activity.dp(5),activity.dp(8),activity.dp(5));
+            TextView desc=activity.text("Current key: "+keyLabel(map[16+bit])+". Tap the new key to save.",14,activity.FG);content.addView(desc);
+            CheckBox both=new CheckBox(activity);both.setText("Also send joystick action");both.setChecked(map[16+bit]>0&&map[bit]>0);content.addView(both);
+            ScrollView scroll=new ScrollView(activity);scroll.addView(content);
+            AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Map "+label).setView(scroll).setNegativeButton("Cancel",null).setNeutralButton("Joystick only",null).create();
+            java.util.function.IntConsumer save=code->{
+                try{
+                    if(!game.equals(s.activeGame)||activity.nativeControls!=controls||!controls.isMappingMode()){dialog.dismiss();return;}
+                    int[] next; synchronized(s){next=changeKey(s.loadController(game,0),bit,code,code==0||both.isChecked());JSONArray values=new JSONArray();for(int v:next)values.put(v);s.saveController(game,0,values);}
+                    controls.updateMappingLabels(next);Toast.makeText(activity,label+" → "+(code==0?"Joystick":keyLabel(code)),Toast.LENGTH_SHORT).show();dialog.dismiss();
+                }catch(Exception e){Toast.makeText(activity,e.toString(),Toast.LENGTH_LONG).show();}
+            };
+            quickLetters(activity,content,"1234567890",save);
+            quickLetters(activity,content,"qwertyuiop",save);
+            quickLetters(activity,content,"asdfghjkl",save);
+            quickLetters(activity,content,"zxcvbnm",save);
+            quickRow(activity,content,new String[]{"Space","Enter","Esc","Tab"},new int[]{32,13,27,9},save);
+            quickRow(activity,content,new String[]{"↑","↓","←","→","Backspace"},new int[]{273,274,276,275,8},save);
+            quickRow(activity,content,new String[]{"Shift","Ctrl","Alt","Caps","Delete"},new int[]{304,306,308,301,127},save);
+            quickRow(activity,content,new String[]{"F1","F2","F3","F4","F5","F6"},new int[]{282,283,284,285,286,287},save);
+            quickRow(activity,content,new String[]{"F7","F8","F9","F10","F11","F12"},new int[]{288,289,290,291,292,293},save);
+            quickRow(activity,content,new String[]{",",".","/","-","=",";"},new int[]{44,46,47,45,61,59},save);
+            activity.quickMappingDialog=dialog;dialog.setOnDismissListener(d->{if(activity.quickMappingDialog==dialog)activity.quickMappingDialog=null;});
+            dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(b->save.accept(0)));dialog.show();
+        }catch(Exception e){Toast.makeText(activity,e.toString(),Toast.LENGTH_LONG).show();}
     }
     static void show(MainActivity activity,RetroService s,String game,NativeTouchControls controls){
         if(game==null||game.isEmpty()||!game.equals(s.activeGame))return;

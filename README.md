@@ -8,7 +8,7 @@ ShieldRetro is an experimental ARM64 retro gaming platform for Android TV, initi
 
 *ZX Spectrum gameplay running on NVIDIA Shield TV (2017), using the ShieldRetro web manager.*
 
-## Current version: 0.2.41
+## Current version: 0.2.42
 
 - Android TV interface and foreground emulation service.
 - Web manager for desktop and mobile browsers.
@@ -306,6 +306,13 @@ On a touchscreen phone or tablet, the APK itself now shows a native Gamepad tool
 - **Free games** loads [game-sources.json](app/src/main/assets/game-sources.json) from this repository's main branch when opened, validates the JSON, and caches the last valid catalog. If the network fails, it uses the cache or the bundled copy. The list is searchable by platform or source. Remote changes need no APK update after v0.2.36; delivery may be briefly cached by GitHub.
 - The shared page scanner supports public GitHub collection URLs of the form https://github.com/OWNER/REPOSITORY/tree/BRANCH via the Git Trees API, returning direct raw download links for recognized file types. Limits and ZIP checks still apply. The expanded catalog contains 19 source entries, including seven RetroBrews collections for supported systems. Some external pages require normal browser-assisted downloads; use Open in browser and then Import files. Licenses remain per game; only import content you have permission to use.
 - To update Free games, edit the JSON file on GitHub (main branch), keeping `schema: 1` and the `sources` array. Each entry has `platform`, `name`, and an HTTPS `url`. Keep at most 200 entries and do not include commercial ROMs without distribution permission. The APK includes the same file as its initial offline catalog. Updates are picked up when Free games is reopened; no app update is needed.
+
+## v0.2.42 — Quick gamepad-to-keyboard mapping
+
+- Tap **Map** while playing on Android phone/tablet, tap a virtual gamepad button or direction, then choose a keyboard key. Each assignment is saved immediately per game, using the existing Player 1 controller profile and applying to native and compatible remote/physical controllers.
+- Mapping mode temporarily shows individual D-pad directions even when the circular wheel is enabled. Mapped key labels appear on the buttons while mapping. Tap **Done** to return to play and restore the previous controls.
+- By default a newly mapped button sends only the selected keyboard key; optionally enable **Also send joystick action**, or choose **Joystick only** to remove its key mapping. The old full mapping table and presets remain accessible through **Advanced** or a long press on **Map**.
+- A connected controller's button or stick direction can also be selected during quick mapping on the phone/tablet. Television playback and web manager continue to use their existing controller profiles.
 
 ## v0.2.41 — Emulator information and local library storage
 

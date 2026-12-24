@@ -20,7 +20,10 @@ import java.util.Set;
 final class NativeTouchControls extends LinearLayout {
     private static final int GREEN=0xffa7e66c, FG=0xffeef6f1;
     private final Map<View,Integer> heldPad=new HashMap<>(),heldKeys=new HashMap<>();
-    private final Map<View,Integer> modifierViews=new HashMap<>();
+    private final Map<View,Integer> modifierViews=new HashMap<>(),padViews=new HashMap<>();
+    private final Map<View,String> padLabels=new HashMap<>();
+    private java.util.function.IntConsumer mappingListener;
+    private boolean previousGamepad,previousKeyboard;
     private final Set<Integer> lockedKeys=new HashSet<>();
     final LinearLayout gamepad,keyboard;
     private final boolean landscape;
@@ -54,10 +57,15 @@ final class NativeTouchControls extends LinearLayout {
         states.addState(new int[]{android.R.attr.state_selected},background(0xff557b42,GREEN));
         states.addState(new int[]{},background(0xff30464b,0xff78918f));
         b.setBackground(states);
-        if(modifier)modifierViews.put(b,code);
+        if(modifier)modifierViews.put(b,code);if(pad){padViews.put(b,code);padLabels.put(b,label);}
         boolean[] touchClick={false};
         b.setOnTouchListener((v,e)->{
             int action=e.getActionMasked();
+            if(pad&&mappingListener!=null){
+                if(action==MotionEvent.ACTION_DOWN)b.setPressed(true);
+                if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){b.setPressed(false);if(action==MotionEvent.ACTION_UP&&e.getX()>=0&&e.getX()<b.getWidth()&&e.getY()>=0&&e.getY()<b.getHeight())b.performClick();}
+                return true;
+            }
             if(action==MotionEvent.ACTION_DOWN){
                 if(modifier){if(!lockedKeys.add(code))lockedKeys.remove(code);b.setSelected(lockedKeys.contains(code));}
                 else (pad?heldPad:heldKeys).put(v,code);
@@ -69,7 +77,7 @@ final class NativeTouchControls extends LinearLayout {
             return true;
         });
         // Accessibility click: issue an input even without a pointer event.
-        b.setOnClickListener(v->{if(touchClick[0])return;if(modifier){if(!lockedKeys.add(code))lockedKeys.remove(code);b.setSelected(lockedKeys.contains(code));send();}else{Map<View,Integer> held=pad?heldPad:heldKeys;held.put(v,code);send();held.remove(v);send();}});
+        b.setOnClickListener(v->{if(touchClick[0])return;if(pad&&mappingListener!=null){mappingListener.accept(code);return;}if(modifier){if(!lockedKeys.add(code))lockedKeys.remove(code);b.setSelected(lockedKeys.contains(code));send();}else{Map<View,Integer> held=pad?heldPad:heldKeys;held.put(v,code);send();held.remove(v);send();}});
         return b;
     }
     private void cell(LinearLayout row,View v,int height,float weight){LayoutParams lp=new LayoutParams(0,dp(height),weight);lp.setMargins(dp(2),dp(2),dp(2),dp(2));row.addView(v,lp);}
@@ -129,8 +137,26 @@ final class NativeTouchControls extends LinearLayout {
         if(label.matches("F([1-9]|1[0-2])"))return 281+Integer.parseInt(label.substring(1));
         switch(label){case "Esc":return 27;case "Del":return 8;case "Enter":return 13;case "Shift":return 304;case "Ctrl":return 306;case "Alt":return 308;case "Space":return 32;case "←":return 276;case "↑":return 273;case "↓":return 274;case "→":return 275;default:return Character.toLowerCase(label.charAt(0));}
     }
-    void send(){int mask=wheelMask;for(int b:heldPad.values())mask|=1<<b;boolean[] keys=new boolean[512];for(int c:heldKeys.values())keys[c]=true;for(int c:lockedKeys)keys[c]=true;RetroService s=RetroService.instance;if(s!=null)s.nativeTouch(mask,keys);}
+    void send(){if(isMappingMode())return;int mask=wheelMask;for(int b:heldPad.values())mask|=1<<b;boolean[] keys=new boolean[512];for(int c:heldKeys.values())keys[c]=true;for(int c:lockedKeys)keys[c]=true;RetroService s=RetroService.instance;if(s!=null)s.nativeTouch(mask,keys);}
     void clear(){wheelMask=0;if(wheel!=null)wheel.reset(false);for(View v:heldPad.keySet())v.setPressed(false);for(View v:heldKeys.keySet())v.setPressed(false);heldPad.clear();heldKeys.clear();lockedKeys.clear();for(View v:modifierViews.keySet()){v.setSelected(false);v.setPressed(false);}RetroService s=RetroService.instance;if(s!=null)s.clearNativeTouch();}
+    boolean isMappingMode(){return mappingListener!=null;}
+    void beginMapping(java.util.function.IntConsumer listener,int[] map){
+        if(isMappingMode())return;clear();previousGamepad=gamepadShown;previousKeyboard=isKeyboardShown();mappingListener=listener;
+        showGamepad(true);keyboard.setVisibility(GONE);directionButtons.setVisibility(VISIBLE);wheel.setVisibility(GONE);updateMappingLabels(map);
+    }
+    void endMapping(){
+        if(!isMappingMode())return;clear();mappingListener=null;
+        directionButtons.setVisibility(wheelStyle?GONE:VISIBLE);wheel.setVisibility(wheelStyle?VISIBLE:GONE);showGamepad(previousGamepad);keyboard.setVisibility(previousKeyboard?VISIBLE:GONE);
+        for(Map.Entry<View,String> entry:padLabels.entrySet()){Button b=(Button)entry.getKey();b.setText(entry.getValue());b.setContentDescription(entry.getValue());}
+    }
+    void requestMapping(int bit){if(mappingListener!=null&&bit>=0&&bit<16)mappingListener.accept(bit);}
+    void updateMappingLabels(int[] map){
+        if(!isMappingMode())return;
+        for(Map.Entry<View,Integer> entry:padViews.entrySet()){
+            Button b=(Button)entry.getKey();int bit=entry.getValue();String label=padLabels.get(b);String mapped=map[16+bit]==0?"":NativeControlMapping.keyLabel(map[16+bit]);
+            b.setText(mapped.isEmpty()?label:label+"\n"+mapped);b.setContentDescription(label+(mapped.isEmpty()?", no keyboard key":", mapped to "+mapped));
+        }
+    }
     void setWheelStyle(boolean useWheel){clear();wheelStyle=useWheel;directionButtons.setVisibility(useWheel?GONE:VISIBLE);wheel.setVisibility(useWheel?VISIBLE:GONE);}
     void attachLandscapeScreen(View screen){if(landscapeScreen==null)throw new IllegalStateException("Portrait controls");landscapeScreen.addView(screen,new FrameLayout.LayoutParams(-1,-1));}
     boolean isGamepadShown(){return gamepadShown;}
